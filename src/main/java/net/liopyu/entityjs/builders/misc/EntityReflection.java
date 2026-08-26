@@ -143,7 +143,7 @@ public class EntityReflection {
     }
 
     public static Class<?> resolveClassName(Object id, String role, String className) {
-        return resolveClassName(id, role, className, FMLLoader.getDist() == Dist.CLIENT);
+        return resolveClassName(id, role, className, FMLLoader.getCurrent().getDist() == Dist.CLIENT);
     }
 
     /**
@@ -177,7 +177,7 @@ public class EntityReflection {
     }
 
     public static boolean isClientEnvironment() {
-        return FMLLoader.getDist() == Dist.CLIENT;
+        return FMLLoader.getCurrent().getDist() == Dist.CLIENT;
     }
 
     public static String normalizeClassName(String className) {
@@ -237,7 +237,7 @@ public class EntityReflection {
     }
 
     public static boolean validateRendererTypeCompatibility(Object id, Class<? extends Entity> entityClass, EntityType<?> rendererType) {
-        if (FMLLoader.getDist() == Dist.CLIENT) {
+        if (FMLLoader.getCurrent().getDist() == Dist.CLIENT) {
             Boolean clientResult = validateRendererTypeCompatibilityOnClient(id, entityClass, rendererType);
             if (clientResult != null) {
                 return clientResult;

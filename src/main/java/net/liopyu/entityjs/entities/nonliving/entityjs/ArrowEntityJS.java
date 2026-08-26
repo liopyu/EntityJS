@@ -10,13 +10,13 @@ import net.liopyu.entityjs.util.overrides.NonLivingEntityOverrides;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.OverrideUtils;
-import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -25,7 +25,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -44,7 +44,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-@MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault
 public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
@@ -148,7 +147,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     @Override
     protected SoundEvent getDefaultHitGroundSoundEvent() {
         if (builder != null && builder.defaultHitGroundSoundEvent != null) {
-            return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.defaultHitGroundSoundEvent));
+            return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.defaultHitGroundSoundEvent));
         }
         return super.getDefaultHitGroundSoundEvent();
     }
@@ -183,9 +182,9 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
     public double setDamageFunction() {
         if (builder.setDamageFunction != null) {
-            Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(super::getBaseDamage, () -> builder.setDamageFunction.apply(this)), "double");
+            Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(() -> this.getBaseDamage(), () -> builder.setDamageFunction.apply(this)), "double");
             if (obj != null) return (double) obj;
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid setDamageFunction for arrow builder: " + obj + ". Must be a double. Defaulting to super method: " + super.getBaseDamage());
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid setDamageFunction for arrow builder: " + obj + ". Must be a double. Defaulting to " + this.getBaseDamage());
             return 0;
         }
         return 0;
@@ -193,6 +192,10 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
     public void setBaseDamage(double pBaseDamage) {
         super.setBaseDamage(pBaseDamage + builder.setBaseDamage + setDamageFunction());
+    }
+
+    public double getBaseDamage() {
+        return this.getBaseDamage();
     }
 
     public void setKnockback(int pKnockback) {
@@ -205,17 +208,20 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
 
     //Base Entity Overrides
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource pSource, float pAmount) {
+        if (this.isInvulnerableToBase(pSource)) {
+            return false;
+        }
         if (builder.onHurt != null) {
             final ContextUtils.EntityHurtContext context = new ContextUtils.EntityHurtContext(this, pSource, pAmount);
             EntityJSHelperClass.consumerCallback(builder.onHurt, context, "[EntityJS]: Error in " + entityName() + "builder for field: onHurt.");
         }
-        return super.hurt(pSource, pAmount);
+        return true;
     }
 
-    @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        super.lerpTo(x, y, z, yaw, pitch, posRotationIncrements);
+        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
         if (builder.lerpTo != null) {
             final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
             EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in " + entityName() + "builder for field: lerpTo.");
@@ -260,7 +266,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     }
 
     @Override
-    public boolean causeFallDamage(float distance, float damageMultiplier, @NotNull DamageSource damageSource) {
+    public boolean causeFallDamage(double distance, float damageMultiplier, @NotNull DamageSource damageSource) {
         if (builder.onFall != null) {
             final ContextUtils.EEntityFallDamageContext context = new ContextUtils.EEntityFallDamageContext(this, damageMultiplier, distance, damageSource);
             EntityJSHelperClass.consumerCallback(builder.onFall, context, "[EntityJS]: Error in " + entityName() + "builder for field: onLivingFall.");
@@ -410,13 +416,13 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
             entity.igniteForSeconds(5.0F);
         }
 
-        if (entity.hurt(damagesource, (float) j)) {
+        if (entity.hurtOrSimulate(damagesource, (float) j)) {
             if (flag) {
                 return;
             }
 
             if (entity instanceof LivingEntity livingentity) {
-                if (!this.level().isClientSide && this.getPierceLevel() <= 0) {
+                if (!this.level().isClientSide() && this.getPierceLevel() <= 0) {
                     livingentity.setArrowCount(livingentity.getArrowCount() + 1);
                 }
 
@@ -427,18 +433,18 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
                 this.doPostHurtEffects(livingentity);
                 if (livingentity != entity1 && livingentity instanceof Player && entity1 instanceof ServerPlayer && !this.isSilent()) {
-                    ((ServerPlayer) entity1).connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.ARROW_HIT_PLAYER, 0.0F));
+                    ((ServerPlayer) entity1).connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.PLAY_ARROW_HIT_SOUND, 0.0F));
                 }
 
                 if (!entity.isAlive() && this.piercedAndKilledEntities != null) {
                     this.piercedAndKilledEntities.add(livingentity);
                 }
 
-                if (!this.level().isClientSide && entity1 instanceof ServerPlayer serverplayer) {
-                    if (this.piercedAndKilledEntities != null && this.shotFromCrossbow()) {
-                        CriteriaTriggers.KILLED_BY_CROSSBOW.trigger(serverplayer, this.piercedAndKilledEntities);
-                    } else if (!entity.isAlive() && this.shotFromCrossbow()) {
-                        CriteriaTriggers.KILLED_BY_CROSSBOW.trigger(serverplayer, Arrays.asList(entity));
+                if (!this.level().isClientSide() && entity1 instanceof ServerPlayer serverplayer) {
+                    if (this.piercedAndKilledEntities != null) {
+                        CriteriaTriggers.KILLED_BY_ARROW.trigger(serverplayer, this.piercedAndKilledEntities, this.firedFromWeapon);
+                    } else if (!entity.isAlive()) {
+                        CriteriaTriggers.KILLED_BY_ARROW.trigger(serverplayer, List.of(entity), this.firedFromWeapon);
                     }
                 }
             }
@@ -449,11 +455,11 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
             }
         } else {
             entity.setRemainingFireTicks(i);
-            this.deflect(ProjectileDeflection.REVERSE, entity, this.getOwner(), false);
+            this.deflect(ProjectileDeflection.REVERSE, entity, this.owner, false);
             this.setDeltaMovement(this.getDeltaMovement().scale(0.2));
-            if (!this.level().isClientSide && this.getDeltaMovement().lengthSqr() < 1.0E-7) {
+            if (this.level() instanceof ServerLevel serverLevel && this.getDeltaMovement().lengthSqr() < 1.0E-7) {
                 if (this.pickup == AbstractArrow.Pickup.ALLOWED) {
-                    this.spawnAtLocation(this.getPickupItem(), 0.1F);
+                    this.spawnAtLocation(serverLevel, this.getPickupItem(), 0.1F);
                 }
 
                 this.discard();
@@ -466,16 +472,15 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     }
 
     @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
-        pCompound.putDouble("damage", this.getBaseDamage());
+    public void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putDouble("damage", this.getBaseDamage());
     }
 
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-        if (pCompound.contains("damage", 99)) {
-            this.setBaseDamage(pCompound.getDouble("damage"));
-        }
+    @Override
+    public void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.setBaseDamage(input.getDoubleOr("damage", builder.setBaseDamage));
     }
 
     @Override
@@ -630,14 +635,14 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     @Override
     protected SoundEvent getSwimSplashSound() {
         if (builder.setSwimSplashSound == null) return super.getSwimSplashSound();
-        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSplashSound));
+        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSplashSound));
     }
 
 
     @Override
     protected SoundEvent getSwimSound() {
         if (builder.setSwimSound == null) return super.getSwimSound();
-        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSound));
+        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSound));
 
     }
 
@@ -672,35 +677,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
 
     @Override
-    public boolean isInvulnerableTo(DamageSource p_20122_) {
-        if (builder.isInvulnerableTo != null) {
-            final ContextUtils.EDamageContext context = new ContextUtils.EDamageContext(this, p_20122_);
-            Object obj = OverrideUtils.with(() -> super.isInvulnerableTo(p_20122_), () -> builder.isInvulnerableTo.test(context));
-            if (obj instanceof Boolean) {
-                return (boolean) obj;
-            }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for isInvulnerableTo from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.isInvulnerableTo(p_20122_));
-        }
-        return super.isInvulnerableTo(p_20122_);
-    }
-
-
-    @Override
-    public boolean canChangeDimensions(Level to, Level from) {
-        if (builder.canChangeDimensions != null) {
-            final ContextUtils.ChangeDimensionsContext context = new ContextUtils.ChangeDimensionsContext(this, to, from);
-            Object obj = OverrideUtils.with(() -> super.canChangeDimensions(to, from), () -> builder.canChangeDimensions.test(context));
-            if (obj instanceof Boolean) {
-                return (boolean) obj;
-            }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canChangeDimensions from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canChangeDimensions(to, from));
-        }
-        return super.canChangeDimensions(to, from);
-    }
-
-
-    @Override
-    public boolean mayInteract(@NotNull Level p_146843_, @NotNull BlockPos p_146844_) {
+    public boolean mayInteract(@NotNull ServerLevel p_146843_, @NotNull BlockPos p_146844_) {
         if (builder.mayInteract != null) {
             final ContextUtils.EMayInteractContext context = new ContextUtils.EMayInteractContext(p_146843_, p_146844_, this);
             Object obj = OverrideUtils.with(() -> super.mayInteract(p_146843_, p_146844_), () -> builder.mayInteract.test(context));
@@ -715,17 +692,17 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
 
     @Override
-    public boolean canTrample(@NotNull BlockState state, @NotNull BlockPos pos, float fallDistance) {
+    public boolean canTrample(@NotNull ServerLevel level, @NotNull BlockState state, @NotNull BlockPos pos, double fallDistance) {
         if (builder.canTrample != null) {
-            final ContextUtils.ECanTrampleContext context = new ContextUtils.ECanTrampleContext(state, pos, fallDistance, this);
-            Object obj = OverrideUtils.with(() -> super.canTrample(state, pos, fallDistance), () -> builder.canTrample.test(context));
+            final ContextUtils.ECanTrampleContext context = new ContextUtils.ECanTrampleContext(level, state, pos, fallDistance, this);
+            Object obj = OverrideUtils.with(() -> super.canTrample(level, state, pos, fallDistance), () -> builder.canTrample.test(context));
             if (obj instanceof Boolean) {
                 return (boolean) obj;
             }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTrample from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canTrample(state, pos, fallDistance));
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTrample from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canTrample(level, state, pos, fallDistance));
         }
 
-        return super.canTrample(state, pos, fallDistance);
+        return super.canTrample(level, state, pos, fallDistance);
     }
 
     @Override
@@ -739,16 +716,16 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(@javax.annotation.Nullable Entity other) {
         if (builder.canBeCollidedWith == null) {
-            return super.canBeCollidedWith();
+            return super.canBeCollidedWith(other);
         }
-        Object obj = OverrideUtils.with(super::canBeCollidedWith, () -> builder.canBeCollidedWith.test(this));
+        Object obj = OverrideUtils.with(() -> super.canBeCollidedWith(other), () -> builder.canBeCollidedWith.test(this));
         if (obj instanceof Boolean) {
             return (boolean) obj;
         }
-        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canBeCollidedWith from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canBeCollidedWith());
-        return super.canBeCollidedWith();
+        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canBeCollidedWith from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canBeCollidedWith(other));
+        return super.canBeCollidedWith(other);
     }
 
 

@@ -3,9 +3,12 @@ package net.liopyu.entityjs.client.nonliving.model;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
 import net.liopyu.entityjs.entities.nonliving.entityjs.WrappedNonLivingAnimatableEntity;
-import net.minecraft.resources.ResourceLocation;
+import net.liopyu.entityjs.util.EntityJSHelperClass;
+import net.liopyu.entityjs.client.renderstate.EntityJSRenderStateData;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import software.bernie.geckolib.model.GeoModel;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.base.GeoRenderState;
 
 public class CustomNonLivingGeoModelJS<T extends Entity & IAnimatableJSCustom> extends GeoModel<T> {
     private final CustomEntityJSBuilder builder;
@@ -15,24 +18,29 @@ public class CustomNonLivingGeoModelJS<T extends Entity & IAnimatableJSCustom> e
     }
 
     @Override
-    public ResourceLocation getModelResource(T animatable) {
-        return (ResourceLocation) builder.modelResource.apply(unwrap(animatable));
+    public Identifier getModelResource(GeoRenderState renderState) {
+        return EntityJSHelperClass.normalizeGeckoLibResource((Identifier) builder.modelResource.apply(unwrap(renderState)));
     }
 
     @Override
-    public ResourceLocation getTextureResource(T animatable) {
-        return (ResourceLocation) builder.textureResource.apply(unwrap(animatable));
+    public Identifier getTextureResource(GeoRenderState renderState) {
+        return (Identifier) builder.textureResource.apply(unwrap(renderState));
     }
 
     @Override
-    public ResourceLocation getAnimationResource(T animatable) {
-        return (ResourceLocation) builder.animationResource.apply(unwrap(animatable));
+    public Identifier getAnimationResource(T animatable) {
+        return EntityJSHelperClass.normalizeGeckoLibResource((Identifier) builder.animationResource.apply(unwrap(animatable)));
     }
 
-    private Entity unwrap(T entity) {
+    private Entity unwrap(GeoRenderState renderState) {
+        Entity entity = renderState.getGeckolibData(EntityJSRenderStateData.ENTITY);
         if (entity instanceof WrappedNonLivingAnimatableEntity wrappedEntity) {
             return wrappedEntity.getOriginalEntity();
         }
         return entity;
+    }
+
+    private Entity unwrap(T entity) {
+        return entity instanceof WrappedNonLivingAnimatableEntity wrappedEntity ? wrappedEntity.getOriginalEntity() : entity;
     }
 }

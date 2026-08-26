@@ -4,17 +4,15 @@ import dev.latvian.mods.kubejs.script.ConsoleJS;
 import dev.latvian.mods.kubejs.registry.BuilderBase;
 import dev.latvian.mods.rhino.util.HideFromJS;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.SpawnPlacementType;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.ModList;
-import software.bernie.geckolib.animation.Animation;
+import com.geckolib.animation.object.LoopType;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -61,19 +59,18 @@ public class EntityJSHelperClass {
             case "float" -> convertToFloat(input);
             case "boolean" -> convertToBoolean(input);
             case "interactionresult" -> convertToInteractionResult(input);
-            case "resourcelocation" -> convertToResourceLocation(input);
+            case "resourcelocation" -> convertToIdentifier(input);
             case "looptype" -> convertToLoopType(input);
             case "aabb" -> convertToBoundingBox(input);
             default -> input;
         };
     }
 
-    @OnlyIn(Dist.CLIENT)
-    public static net.minecraft.client.renderer.RenderType convertToRenderType(Object input, Object defaultValue) {
+    public static net.minecraft.client.renderer.rendertype.RenderType convertToRenderType(Object input, Object defaultValue) {
         return switch (input) {
-            case null -> (net.minecraft.client.renderer.RenderType) defaultValue;
-            case net.minecraft.client.renderer.RenderType renderType -> renderType;
-            case String string -> net.minecraft.client.renderer.RenderType.entityCutout(ResourceLocation.parse(string));
+            case null -> (net.minecraft.client.renderer.rendertype.RenderType) defaultValue;
+            case net.minecraft.client.renderer.rendertype.RenderType renderType -> renderType;
+            case String string -> net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(Identifier.parse(string));
             default -> null;
         };
     }
@@ -84,28 +81,56 @@ public class EntityJSHelperClass {
         } else return null;
     }
 
-    private static Animation.LoopType convertToLoopType(Object input) {
-        if (input instanceof Animation.LoopType) {
-            return (Animation.LoopType) input;
+    private static LoopType convertToLoopType(Object input) {
+        if (input instanceof LoopType) {
+            return (LoopType) input;
         } else if (input instanceof String) {
             String stringValue = ((String) input).toUpperCase();
             return switch (stringValue) {
-                case "LOOP" -> Animation.LoopType.LOOP;
-                case "PLAY_ONCE" -> Animation.LoopType.PLAY_ONCE;
-                case "HOLD_ON_LAST_FRAME" -> Animation.LoopType.HOLD_ON_LAST_FRAME;
-                default -> Animation.LoopType.DEFAULT;
+                case "LOOP" -> LoopType.LOOP;
+                case "PLAY_ONCE" -> LoopType.PLAY_ONCE;
+                case "HOLD_ON_LAST_FRAME" -> LoopType.HOLD_ON_LAST_FRAME;
+                default -> LoopType.DEFAULT;
             };
         }
-        return Animation.LoopType.DEFAULT;
+        return LoopType.DEFAULT;
     }
 
-    private static ResourceLocation convertToResourceLocation(Object input) {
-        if (input instanceof ResourceLocation) {
-            return (ResourceLocation) input;
+    private static Identifier convertToIdentifier(Object input) {
+        if (input instanceof Identifier) {
+            return (Identifier) input;
         } else if (input instanceof String) {
-            return ResourceLocation.parse((String) input);
+            return Identifier.parse((String) input);
         }
         return null;
+    }
+
+    /**
+     * Converts GeckoLib 4-style file identifiers into GeckoLib 5 logical cache identifiers.
+     * GeckoLib 5 discovers files below {@code geckolib/models} and
+     * {@code geckolib/animations}, but model APIs address them without those directories or
+     * their file suffixes.
+     */
+    public static Identifier normalizeGeckoLibResource(Identifier resource) {
+        String path = resource.getPath();
+        String[] prefixes = {"geckolib/models/", "geckolib/animations/", "geo/", "animations/"};
+        String[] suffixes = {".animation.json", ".geo.json"};
+
+        for (String prefix : prefixes) {
+            if (path.startsWith(prefix)) {
+                path = path.substring(prefix.length());
+                break;
+            }
+        }
+
+        for (String suffix : suffixes) {
+            if (path.endsWith(suffix)) {
+                path = path.substring(0, path.length() - suffix.length());
+                break;
+            }
+        }
+
+        return path.equals(resource.getPath()) ? resource : resource.withPath(path);
     }
 
     private static InteractionResult convertToInteractionResult(Object input) {
@@ -123,7 +148,7 @@ public class EntityJSHelperClass {
                 case "fail":
                     return InteractionResult.FAIL;
                 case "consume_partial":
-                    return InteractionResult.CONSUME_PARTIAL;
+                    return InteractionResult.CONSUME;
             }
         }
         return null;

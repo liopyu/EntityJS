@@ -40,6 +40,6 @@ public class BuildBrainProviderEventJS<T extends LivingEntity> implements KubeEv
     }
 
     public Brain.Provider<T> provide() {
-        return Brain.provider(memories, sensors);
+        return Brain.provider(memories, sensors, entity -> List.of());
     }
 }

@@ -3,17 +3,20 @@ package net.liopyu.entityjs.client.living.model;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.builders.misc.CustomEntityBuilder;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
+import net.liopyu.entityjs.client.renderstate.EntityJSRenderStateData;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
 import net.liopyu.entityjs.entities.living.entityjs.WrappedAnimatableEntity;
 import net.liopyu.entityjs.util.implementation.ILivingEntityJS;
-import software.bernie.geckolib.model.GeoModel;
-import net.minecraft.resources.ResourceLocation;
+import net.liopyu.entityjs.util.EntityJSHelperClass;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.base.GeoRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
  * The default implementation of GeckoLib's {@link GeoModel} which delegates model, texture,
- * and animation handling to {@code Function<T, ResourceLocation>}s in the entity type's builder
+ * and animation handling to {@code Function<T, Identifier>}s in the entity type's builder
  */
 public class CustomEntityModelJS<T extends LivingEntity & IAnimatableJSCustom> extends GeoModel<T> {
 
@@ -23,20 +26,22 @@ public class CustomEntityModelJS<T extends LivingEntity & IAnimatableJSCustom> e
         this.builder = builder;
     }
 
-    public ResourceLocation getModelResource(T animatable) {
-        var a = ensureIAnimatableJS(animatable);
-        return (ResourceLocation) builder.modelResource.apply((WrappedAnimatableEntity) a);
-    }
-
-    public ResourceLocation getTextureResource(T animatable) {
-        var a = ensureIAnimatableJS(animatable);
-        return (ResourceLocation) builder.textureResource.apply((WrappedAnimatableEntity) a);
+    @Override
+    public Identifier getModelResource(GeoRenderState renderState) {
+        var a = ensureIAnimatableJS((LivingEntity) renderState.getGeckolibData(EntityJSRenderStateData.ENTITY));
+        return EntityJSHelperClass.normalizeGeckoLibResource((Identifier) builder.modelResource.apply((WrappedAnimatableEntity) a));
     }
 
     @Override
-    public ResourceLocation getAnimationResource(T animatable) {
+    public Identifier getTextureResource(GeoRenderState renderState) {
+        var a = ensureIAnimatableJS((LivingEntity) renderState.getGeckolibData(EntityJSRenderStateData.ENTITY));
+        return (Identifier) builder.textureResource.apply((WrappedAnimatableEntity) a);
+    }
+
+    @Override
+    public Identifier getAnimationResource(T animatable) {
         var a = ensureIAnimatableJS(animatable);
-        return (ResourceLocation) builder.animationResource.apply((WrappedAnimatableEntity) a);
+        return EntityJSHelperClass.normalizeGeckoLibResource((Identifier) builder.animationResource.apply((WrappedAnimatableEntity) a));
     }
 
     /**

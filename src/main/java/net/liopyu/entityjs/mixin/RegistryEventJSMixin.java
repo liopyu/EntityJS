@@ -9,7 +9,7 @@ import dev.latvian.mods.kubejs.script.ConsoleJS;
 import dev.latvian.mods.kubejs.script.SourceLine;
 import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.kubejs.util.Cast;
-import dev.latvian.mods.kubejs.util.KubeResourceLocation;
+import dev.latvian.mods.kubejs.util.KubeIdentifier;
 import net.liopyu.entityjs.builders.misc.CustomEntityBuilder;
 import net.liopyu.entityjs.builders.misc.EntityReflection;
 import net.liopyu.entityjs.builders.modification.ModifyEntityBuilder;
@@ -42,17 +42,17 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
     @Shadow
     private <R> void addBuilder(BuilderBase<? extends R> builder) {
         if (builder == null) {
-            throw new IllegalArgumentException("Can't add null builder in registry '" + builder.registryKey.location() + "'!");
+            throw new IllegalArgumentException("Can't add null builder in registry '" + builder.registryKey.identifier() + "'!");
         }
 
         if (DevProperties.get().logRegistryEventObjects) {
-            ConsoleJS.STARTUP.info("~ " + builder.registryKey.location() + " | " + builder.id);
+            ConsoleJS.STARTUP.info("~ " + builder.registryKey.identifier() + " | " + builder.id);
         }
 
         var objStorage = RegistryObjectStorage.of(builder.registryKey);
 
         if (objStorage.objects.containsKey(builder.id)) {
-            throw new IllegalArgumentException("Duplicate key '" + builder.id + "' in registry '" + builder.registryKey.location() + "'!");
+            throw new IllegalArgumentException("Duplicate key '" + builder.id + "' in registry '" + builder.registryKey.identifier() + "'!");
         }
 
         objStorage.objects.put(builder.id, (BuilderBase) builder);
@@ -78,7 +78,7 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
             ```
             """
     )
-    public CustomEntityBuilder entityJs$createCustom(KubeResourceLocation id, Class<? extends Entity> entityClass, Consumer<ModifyEntityBuilder> consumer) {
+    public CustomEntityBuilder entityJs$createCustom(KubeIdentifier id, Class<? extends Entity> entityClass, Consumer<ModifyEntityBuilder> consumer) {
         return entityjs$createCustomResolved(id, entityClass, consumer);
     }
 
@@ -88,7 +88,7 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
 
             Example usage:
             ```javascript
-            event.createCustom('wyrm', 'net.minecraft.world.entity.monster.Zombie', modifyBuilder => {
+            event.createCustom('wyrm', 'net.minecraft.world.entity.monster.zombie.Zombie', modifyBuilder => {
                 modifyBuilder.tick(entity => {
                     console.log(entity.type)
                 })
@@ -96,7 +96,7 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
             ```
             """
     )
-    public CustomEntityBuilder entityJs$createCustom(KubeResourceLocation id, String entityClassName, Consumer<ModifyEntityBuilder> consumer) {
+    public CustomEntityBuilder entityJs$createCustom(KubeIdentifier id, String entityClassName, Consumer<ModifyEntityBuilder> consumer) {
         Class<? extends Entity> entityClass = entityjs$resolveEntityClass(id, entityClassName);
         if (entityClass == null) {
             return null;
@@ -105,7 +105,7 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
     }
 
     @Unique
-    private CustomEntityBuilder entityjs$createCustomResolved(KubeResourceLocation id, Class<? extends Entity> entityClass, Consumer<ModifyEntityBuilder> consumer) {
+    private CustomEntityBuilder entityjs$createCustomResolved(KubeIdentifier id, Class<? extends Entity> entityClass, Consumer<ModifyEntityBuilder> consumer) {
         if (!Entity.class.isAssignableFrom(entityClass)) {
             EntityJSHelperClass.logErrorMessageOnce("Tried to create entity from a class that does not extend Entity. Id: " + id);
             return null;
@@ -136,7 +136,7 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
     }
 
     @Unique
-    private Class<? extends Entity> entityjs$resolveEntityClass(KubeResourceLocation id, String entityClassName) {
+    private Class<? extends Entity> entityjs$resolveEntityClass(KubeIdentifier id, String entityClassName) {
         Class<?> entityClass = EntityReflection.resolveClassName(id, "entity", entityClassName, true);
         if (entityClass == null) {
             return null;

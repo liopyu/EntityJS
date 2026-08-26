@@ -10,7 +10,7 @@ import net.liopyu.entityjs.util.overrides.OverrideUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -51,13 +51,9 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
         double $$5 = $$3 - this.getZ();
         double $$6 = Math.sqrt($$4 * $$4 + $$5 * $$5);
         if ($$6 > 12.0) {
-            this.tx = this.getX() + $$4 / $$6 * 12.0;
-            this.tz = this.getZ() + $$5 / $$6 * 12.0;
-            this.ty = this.getY() + 8.0;
+            this.target = new Vec3(this.getX() + $$4 / $$6 * 12.0, this.getY() + 8.0, this.getZ() + $$5 / $$6 * 12.0);
         } else {
-            this.tx = $$1;
-            this.ty = (double) $$2;
-            this.tz = $$3;
+            this.target = new Vec3($$1, $$2, $$3);
         }
         this.life = 0;
         this.surviveAfterDeath = builder.survivalChance != null ?
@@ -80,18 +76,21 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
 
 
     //Base Entity Overrides
-    public boolean hurt(DamageSource pSource, float pAmount) {
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource pSource, float pAmount) {
+        if (this.isInvulnerableToBase(pSource)) {
+            return false;
+        }
         if (builder.onHurt != null) {
             final ContextUtils.EntityHurtContext context = new ContextUtils.EntityHurtContext(this, pSource, pAmount);
             EntityJSHelperClass.consumerCallback(builder.onHurt, context, "[EntityJS]: Error in " + entityName() + "builder for field: onHurt.");
 
         }
-        return super.hurt(pSource, pAmount);
+        return true;
     }
 
-    @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        super.lerpTo(x, y, z, yaw, pitch, posRotationIncrements);
+        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
         if (builder.lerpTo != null) {
             final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
             EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in " + entityName() + "builder for field: lerpTo.");
@@ -108,9 +107,9 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
         double d3 = vec3.horizontalDistance();
         this.setXRot(Projectile.lerpRotation(this.xRotO, (float) (Mth.atan2(vec3.y, d3) * 180.0F / (float) Math.PI)));
         this.setYRot(Projectile.lerpRotation(this.yRotO, (float) (Mth.atan2(vec3.x, vec3.z) * 180.0F / (float) Math.PI)));
-        if (!this.level().isClientSide) {
-            double d4 = this.tx - d0;
-            double d5 = this.tz - d2;
+        if (!this.level().isClientSide() && this.target != null) {
+            double d4 = this.target.x - d0;
+            double d5 = this.target.z - d2;
             float f = (float) Math.sqrt(d4 * d4 + d5 * d5);
             float f1 = (float) Mth.atan2(d5, d4);
             double d6 = Mth.lerp(0.0025, d3, (double) f);
@@ -120,7 +119,7 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
                 d7 *= 0.8;
             }
 
-            int j = this.getY() < this.ty ? 1 : -1;
+            int j = this.getY() < this.target.y ? 1 : -1;
             vec3 = new Vec3(Math.cos((double) f1) * d6, d7 + ((double) j - d7) * 0.015F, Math.sin((double) f1) * d6);
             this.setDeltaMovement(vec3);
         }
@@ -144,10 +143,10 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
                         );
             }
         }
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide()) {
             this.setPos(d0, d1, d2);
             ++this.life;
-            if (this.life > 80 && !this.level().isClientSide) {
+            if (this.life > 80 && !this.level().isClientSide()) {
                 if (!builder.disableDefaultDeathLogic) {
                     this.playSound(SoundEvents.ENDER_EYE_DEATH, 1.0F, 1.0F);
                     this.discard();
@@ -200,7 +199,7 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
     }
 
     @Override
-    public boolean causeFallDamage(float distance, float damageMultiplier, @NotNull DamageSource damageSource) {
+    public boolean causeFallDamage(double distance, float damageMultiplier, @NotNull DamageSource damageSource) {
         if (builder.onFall != null) {
             final ContextUtils.EEntityFallDamageContext context = new ContextUtils.EEntityFallDamageContext(this, damageMultiplier, distance, damageSource);
             EntityJSHelperClass.consumerCallback(builder.onFall, context, "[EntityJS]: Error in " + entityName() + "builder for field: onLivingFall.");
@@ -421,14 +420,14 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
     @Override
     protected SoundEvent getSwimSplashSound() {
         if (builder.setSwimSplashSound == null) return super.getSwimSplashSound();
-        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSplashSound));
+        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSplashSound));
     }
 
 
     @Override
     protected SoundEvent getSwimSound() {
         if (builder.setSwimSound == null) return super.getSwimSound();
-        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSound));
+        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSound));
 
     }
 
@@ -462,38 +461,11 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
     }
 
 
-    @Override
-    public boolean isInvulnerableTo(DamageSource p_20122_) {
-        if (builder.isInvulnerableTo != null) {
-            final ContextUtils.EDamageContext context = new ContextUtils.EDamageContext(this, p_20122_);
-            Object obj = OverrideUtils.with(() -> super.isInvulnerableTo(p_20122_), () -> builder.isInvulnerableTo.test(context));
-            if (obj instanceof Boolean) {
-                return (boolean) obj;
-            }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for isInvulnerableTo from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.isInvulnerableTo(p_20122_));
-        }
-        return super.isInvulnerableTo(p_20122_);
-    }
-
-
-    @Override
-    public boolean canChangeDimensions(Level to, Level from) {
-        if (builder.canChangeDimensions != null) {
-            final ContextUtils.ChangeDimensionsContext context = new ContextUtils.ChangeDimensionsContext(this, to, from);
-            Object obj = OverrideUtils.with(() -> super.canChangeDimensions(to, from), () -> builder.canChangeDimensions.test(context));
-            if (obj instanceof Boolean) {
-                return (boolean) obj;
-            }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canChangeDimensions from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canChangeDimensions(to, from));
-        }
-        return super.canChangeDimensions(to, from);
-    }
-
     /*public InteractionResult interact(Player pPlayer, InteractionHand pHand) {
         if (pPlayer.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         } else {
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 return pPlayer.startRiding(this) ? InteractionResult.CONSUME : InteractionResult.PASS;
             } else {
                 return InteractionResult.SUCCESS;
@@ -502,7 +474,7 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
     }*/
 
     @Override
-    public boolean mayInteract(@NotNull Level p_146843_, @NotNull BlockPos p_146844_) {
+    public boolean mayInteract(@NotNull ServerLevel p_146843_, @NotNull BlockPos p_146844_) {
         if (builder.mayInteract != null) {
             final ContextUtils.EMayInteractContext context = new ContextUtils.EMayInteractContext(p_146843_, p_146844_, this);
             Object obj = OverrideUtils.with(() -> super.mayInteract(p_146843_, p_146844_), () -> builder.mayInteract.test(context));
@@ -517,17 +489,17 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
 
 
     @Override
-    public boolean canTrample(@NotNull BlockState state, @NotNull BlockPos pos, float fallDistance) {
+    public boolean canTrample(@NotNull ServerLevel level, @NotNull BlockState state, @NotNull BlockPos pos, double fallDistance) {
         if (builder.canTrample != null) {
-            final ContextUtils.ECanTrampleContext context = new ContextUtils.ECanTrampleContext(state, pos, fallDistance, this);
-            Object obj = OverrideUtils.with(() -> super.canTrample(state, pos, fallDistance), () -> builder.canTrample.test(context));
+            final ContextUtils.ECanTrampleContext context = new ContextUtils.ECanTrampleContext(level, state, pos, fallDistance, this);
+            Object obj = OverrideUtils.with(() -> super.canTrample(level, state, pos, fallDistance), () -> builder.canTrample.test(context));
             if (obj instanceof Boolean) {
                 return (boolean) obj;
             }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTrample from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canTrample(state, pos, fallDistance));
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTrample from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canTrample(level, state, pos, fallDistance));
         }
 
-        return super.canTrample(state, pos, fallDistance);
+        return super.canTrample(level, state, pos, fallDistance);
     }
 
 
@@ -547,15 +519,15 @@ public class EyeOfEnderEntityJS extends EyeOfEnder implements IProjectileEntityJ
     }
 
     @Override
-    public boolean canBeCollidedWith() {
+    public boolean canBeCollidedWith(@javax.annotation.Nullable Entity other) {
         if (builder.canBeCollidedWith == null) {
-            return super.canBeCollidedWith();
+            return super.canBeCollidedWith(other);
         }
-        Object obj = OverrideUtils.with(super::canBeCollidedWith, () -> builder.canBeCollidedWith.test(this));
+        Object obj = OverrideUtils.with(() -> super.canBeCollidedWith(other), () -> builder.canBeCollidedWith.test(this));
         if (obj instanceof Boolean) {
             return (boolean) obj;
         }
-        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canBeCollidedWith from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canBeCollidedWith());
-        return super.canBeCollidedWith();
+        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canBeCollidedWith from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canBeCollidedWith(other));
+        return super.canBeCollidedWith(other);
     }
 }

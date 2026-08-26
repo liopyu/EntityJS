@@ -9,7 +9,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.valueproviders.UniformInt;
@@ -39,7 +39,7 @@ public enum Behaviors {
             @Param(name = "onPoiAcquisitionEvent", value = "The entity event to be sent to the entity when it acquires the poi, may be null to not send a client bound packet. This value is handled by an entity's implementation of the `handleEntityEvent` method")
     })
     public BehaviorControl<PathfinderMob> acquirePoi(Predicate<Holder<PoiType>> poiType, MemoryModuleType<GlobalPos> memoryKey, MemoryModuleType<GlobalPos> memoryToAcquire, boolean onlyIfAdult, @Nullable Byte onPoiAcquisitionEvent) {
-        return AcquirePoi.create(cachedPredicate(poiType), memoryKey, memoryToAcquire, onlyIfAdult, Optional.ofNullable(onPoiAcquisitionEvent));
+        return AcquirePoi.create(cachedPredicate(poiType), memoryKey, memoryToAcquire, onlyIfAdult, Optional.ofNullable(onPoiAcquisitionEvent), (level, pos) -> true);
     }
 
     @Info(value = "Creates an `AnimalMakeLove` behavior, only applicable to **animal** entities", params = {
@@ -62,8 +62,8 @@ public enum Behaviors {
             @Param(name = "maxFollowRange", value = "The maximum follow distance of the baby"),
             @Param(name = "speedModifier", value = "The modifier to the mob's speed when this behavior is active")
     })
-    public OneShot<AgeableMob> babyFollowAdult(int minFollowRange, int maxFollowRange, Function<LivingEntity, Float> speedModifier) {
-        return BabyFollowAdult.create(UniformInt.of(minFollowRange, maxFollowRange), cachedFunction(speedModifier));
+    public OneShot<LivingEntity> babyFollowAdult(int minFollowRange, int maxFollowRange, Function<LivingEntity, Float> speedModifier) {
+        return BabyFollowAdult.create(UniformInt.of(minFollowRange, maxFollowRange), cachedFunction(speedModifier), MemoryModuleType.NEAREST_VISIBLE_ADULT, false);
     }
 
     @Info(value = "Creates a `CountCooldownTicks` behavior", params = {
@@ -242,7 +242,7 @@ public enum Behaviors {
             int maxJumpWidth,
             float maxJumpVelocity,
             Function<E, SoundEvent> jumpSound,
-            ResourceLocation preferredBlockTag,
+            Identifier preferredBlockTag,
             float preferredBlockChance,
             BiPredicate<E, BlockPos> acceptableLandingSpot
     ) {
@@ -333,7 +333,8 @@ public enum Behaviors {
         conditions.range(range);
         if (ignoreLineOfSight) conditions.ignoreLineOfSight();
         if (ignoreInvisibilityTesting) conditions.ignoreInvisibilityTesting();
-        conditions.selector(cachedPredicate(selector));
+        Predicate<LivingEntity> wrappedSelector = selector == null ? null : cachedPredicate(selector);
+        conditions.selector(wrappedSelector == null ? null : (target, level) -> wrappedSelector.test(target));
         return conditions;
     }
 
@@ -482,7 +483,8 @@ public enum Behaviors {
     })
     public <E extends Mob> BehaviorControl<E> startAttacking(Predicate<E> canAttackPredicate, Function<E, @Nullable LivingEntity> targetFinder) {
         Function<E, @Nullable LivingEntity> wrappedTargetFinder = cachedFunction(targetFinder);
-        return StartAttacking.create(cachedPredicate(canAttackPredicate), e -> Optional.ofNullable(wrappedTargetFinder.apply(e)));
+        Predicate<E> wrappedCanAttack = cachedPredicate(canAttackPredicate);
+        return StartAttacking.create((level, body) -> wrappedCanAttack.test(body), (level, body) -> Optional.ofNullable(wrappedTargetFinder.apply(body)));
     }
 
     @Info(value = "Creates a `StartCelebratingIfTargetDead` behavior", params = {
@@ -526,7 +528,9 @@ public enum Behaviors {
             @Param(name = "canGetTiredOfTryingToReachTarget", value = "If the attacker can get tired of trying to reach its target")
     })
     public <E extends Mob> BehaviorControl<E> stopAttackingIfTargetInvalid(Predicate<LivingEntity> stopAttackingWhen, BiConsumer<E, LivingEntity> onTargetErased, boolean canGetTiredOfTryingToReachTarget) {
-        return StopAttackingIfTargetInvalid.create(cachedPredicate(stopAttackingWhen), cachedBiConsumer(onTargetErased), canGetTiredOfTryingToReachTarget);
+        Predicate<LivingEntity> wrappedStopAttackingWhen = cachedPredicate(stopAttackingWhen);
+        BiConsumer<E, LivingEntity> wrappedOnTargetErased = cachedBiConsumer(onTargetErased);
+        return StopAttackingIfTargetInvalid.create((level, target) -> wrappedStopAttackingWhen.test(target), (level, body, target) -> wrappedOnTargetErased.accept(body, target), canGetTiredOfTryingToReachTarget);
     }
 
     @Info(value = "Creates a `StopBeingAngryIfTargetDead` behavior, only applicable to **mob** entities")

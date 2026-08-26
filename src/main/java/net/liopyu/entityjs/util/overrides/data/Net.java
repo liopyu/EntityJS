@@ -7,7 +7,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 import java.util.*;
 
-@EventBusSubscriber(modid = EntityJSMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = EntityJSMod.MOD_ID)
 public final class Net {
     private static final String PROTO = "1";
     private static final int MAX_NAME_LENGTH = 128;
@@ -33,7 +33,7 @@ public final class Net {
     public record SyncAllS2C(UUID entityId, Map<String, Tag> values,
                              Map<String, Integer> types) implements CustomPacketPayload {
         public static final Type<SyncAllS2C> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(EntityJSMod.MOD_ID, "sync_all_s2c"));
+                new Type<>(Identifier.fromNamespaceAndPath(EntityJSMod.MOD_ID, "sync_all_s2c"));
         public static final StreamCodec<ByteBuf, SyncAllS2C> STREAM_CODEC =
                 StreamCodec.composite(UUIDUtil.STREAM_CODEC, SyncAllS2C::entityId, TAG_MAP, SyncAllS2C::values, INT_MAP, SyncAllS2C::types, SyncAllS2C::new);
 
@@ -45,7 +45,7 @@ public final class Net {
 
     public record SetValueS2C(UUID entityId, String name, Tag value) implements CustomPacketPayload {
         public static final Type<SetValueS2C> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(EntityJSMod.MOD_ID, "set_value_s2c"));
+                new Type<>(Identifier.fromNamespaceAndPath(EntityJSMod.MOD_ID, "set_value_s2c"));
         public static final StreamCodec<ByteBuf, SetValueS2C> STREAM_CODEC =
                 StreamCodec.composite(UUIDUtil.STREAM_CODEC, SetValueS2C::entityId, ByteBufCodecs.stringUtf8(MAX_NAME_LENGTH), SetValueS2C::name, ByteBufCodecs.TAG, SetValueS2C::value, SetValueS2C::new);
 
@@ -57,7 +57,7 @@ public final class Net {
 
     public record SetTypeS2C(UUID entityId, String name, int ord) implements CustomPacketPayload {
         public static final Type<SetTypeS2C> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(EntityJSMod.MOD_ID, "set_type_s2c"));
+                new Type<>(Identifier.fromNamespaceAndPath(EntityJSMod.MOD_ID, "set_type_s2c"));
         public static final StreamCodec<ByteBuf, SetTypeS2C> STREAM_CODEC =
                 StreamCodec.composite(UUIDUtil.STREAM_CODEC, SetTypeS2C::entityId, ByteBufCodecs.stringUtf8(MAX_NAME_LENGTH), SetTypeS2C::name, ByteBufCodecs.VAR_INT, SetTypeS2C::ord, SetTypeS2C::new);
 
@@ -69,7 +69,7 @@ public final class Net {
 
     public record DeleteValueS2C(UUID entityId, String name) implements CustomPacketPayload {
         public static final Type<DeleteValueS2C> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(EntityJSMod.MOD_ID, "delete_value_s2c"));
+                new Type<>(Identifier.fromNamespaceAndPath(EntityJSMod.MOD_ID, "delete_value_s2c"));
         public static final StreamCodec<ByteBuf, DeleteValueS2C> STREAM_CODEC =
                 StreamCodec.composite(UUIDUtil.STREAM_CODEC, DeleteValueS2C::entityId, ByteBufCodecs.stringUtf8(MAX_NAME_LENGTH), DeleteValueS2C::name, DeleteValueS2C::new);
 
@@ -132,7 +132,7 @@ public final class Net {
 
     public record SetTypedValueS2C(UUID entityId, String name, int ord, Tag value) implements CustomPacketPayload {
         public static final Type<SetTypedValueS2C> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(EntityJSMod.MOD_ID, "set_typed_value_s2c"));
+                new Type<>(Identifier.fromNamespaceAndPath(EntityJSMod.MOD_ID, "set_typed_value_s2c"));
         public static final StreamCodec<ByteBuf, SetTypedValueS2C> STREAM_CODEC =
                 StreamCodec.composite(
                         UUIDUtil.STREAM_CODEC, SetTypedValueS2C::entityId,

@@ -7,7 +7,9 @@ import net.liopyu.entityjs.util.ContextUtils;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -16,9 +18,19 @@ public class ItemArmorJSBuilder<T extends LivingEntity & IAnimatableJS> {
     public BooleanCallback<T> addArmorItemLayer = null;
     public final T entity;
     public Map<String, EquipmentSlot> armorBoneToSlotMap = new HashMap<>();
+    public final List<ArmorBoneMapping<T>> armorBoneMappings = new ArrayList<>();
     public transient Consumer<ContextUtils.RenderBoneContext<T>> renderBone;
 
     public transient Consumer<ContextUtils.VanillaArmorRenderContext<T>> vanillaArmorRenderConsumer;
+
+    public record ArmorBoneMapping<T extends LivingEntity & IAnimatableJS>(Function<T, String> boneName,
+                                                                            EquipmentSlot slot,
+                                                                            ArmorPart part) {
+    }
+
+    public enum ArmorPart {
+        HEAD, BODY, LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG, LEFT_FOOT, RIGHT_FOOT
+    }
 
     public ItemArmorJSBuilder(T entity) {
         this.entity = entity;
@@ -89,32 +101,32 @@ public class ItemArmorJSBuilder<T extends LivingEntity & IAnimatableJS> {
     }
 
     public ItemArmorJSBuilder<T> setLeftShoulderArmorBone(Function<T, String> boneName) {
-        this.armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.CHEST);
+        this.armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.CHEST, ArmorPart.LEFT_ARM));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setRightShoulderArmorBone(Function<T, String> boneName) {
-        this.armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.CHEST);
+        this.armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.CHEST, ArmorPart.RIGHT_ARM));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setLeftLegArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.LEGS);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.LEGS, ArmorPart.LEFT_LEG));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setRightLegArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.LEGS);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.LEGS, ArmorPart.RIGHT_LEG));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setLeftFootArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.FEET);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.FEET, ArmorPart.LEFT_FOOT));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setRightFootArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.FEET);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.FEET, ArmorPart.RIGHT_FOOT));
         return this;
     }
 
@@ -124,37 +136,38 @@ public class ItemArmorJSBuilder<T extends LivingEntity & IAnimatableJS> {
     }
 
     public ItemArmorJSBuilder<T> withArmorBoneMapping(Map<String, EquipmentSlot> mapping) {
+        this.armorBoneMappings.clear();
         this.armorBoneToSlotMap = mapping;
         return this;
     }
 
     public ItemArmorJSBuilder<T> setHeadArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.HEAD);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.HEAD, ArmorPart.HEAD));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setChestArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.CHEST);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.CHEST, ArmorPart.BODY));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setLegArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.LEGS);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.LEGS, ArmorPart.RIGHT_LEG));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setFeetArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.FEET);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.FEET, ArmorPart.RIGHT_FOOT));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setMainHandArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.MAINHAND);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.MAINHAND, ArmorPart.RIGHT_ARM));
         return this;
     }
 
     public ItemArmorJSBuilder<T> setOffhandArmorBone(Function<T, String> boneName) {
-        armorBoneToSlotMap.put(boneName.apply(entity), EquipmentSlot.OFFHAND);
+        armorBoneMappings.add(new ArmorBoneMapping<>(boneName, EquipmentSlot.OFFHAND, ArmorPart.LEFT_ARM));
         return this;
     }
 }

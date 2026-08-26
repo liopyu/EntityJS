@@ -1,10 +1,16 @@
 package net.liopyu.entityjs.client.living;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.geckolib.constant.DataTickets;
+import com.geckolib.renderer.base.RenderPassInfo;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.client.living.model.*;
+import net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState;
+import net.liopyu.entityjs.client.renderstate.EntityJSRenderStateData;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
 import net.liopyu.entityjs.entities.living.entityjs.WrappedAnimatableEntity;
@@ -18,14 +24,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.renderer.GeoEntityRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
-import software.bernie.geckolib.util.RenderUtil;
+import com.geckolib.util.RenderUtil;
 
 import javax.annotation.Nullable;
 
@@ -33,7 +41,7 @@ import javax.annotation.Nullable;
  * The default implementation of GeckoLib's {@link GeoEntityRenderer} which delegates to the entity
  * type builder and {@link EntityModelJS} where it makes sense
  */
-public class CustomKubeJSEntityRenderer<T extends LivingEntity & IAnimatableJSCustom> extends GeoEntityRenderer<T> {
+public class CustomKubeJSEntityRenderer<T extends LivingEntity & IAnimatableJSCustom> extends GeoEntityRenderer<T, EntityJSLivingEntityRenderState> {
 
     private final CustomEntityJSBuilder builder;
 
@@ -44,16 +52,16 @@ public class CustomKubeJSEntityRenderer<T extends LivingEntity & IAnimatableJSCu
         this.scaleWidth = getScaleWidth();
         for (CustomGeoLayerJSBuilder geoBuilder : builder.layerList) {
             CustomGeoLayerJS layerPart = geoBuilder.build(this, builder);
-            addRenderLayer(layerPart);
+            withRenderLayer(layerPart);
         }
         for (CustomGeoLayerJSBuilder geoBuilder : builder.glowingLayerList) {
             CustomGlowingGeoLayerJS layerPart = geoBuilder.buildGlowing(this, builder);
-            addRenderLayer(layerPart);
+            withRenderLayer(layerPart);
         }
     }
 
     public String entityName() {
-        return this.animatable.getType().toString();
+        return builder.get().toString();
     }
 
     public float getScaleHeight() {
@@ -65,92 +73,83 @@ public class CustomKubeJSEntityRenderer<T extends LivingEntity & IAnimatableJSCu
     }
 
     @Override
-    public void scaleModelForRender(float widthScale, float heightScale, PoseStack poseStack, T a, BakedGeoModel model, boolean isReRender, float partialTick, int packedLight, int packedOverlay) {
-        LivingEntity animatable = a;
+    public EntityJSLivingEntityRenderState createRenderState(T animatable, Void relatedObject) {
+        return new EntityJSLivingEntityRenderState();
+    }
+
+    @Override
+    public void captureDefaultRenderState(T animatable, Void relatedObject, EntityJSLivingEntityRenderState renderState, float partialTick) {
+        T wrappedAnimatable = ensureIAnimatableJS(animatable);
+        super.captureDefaultRenderState(wrappedAnimatable, relatedObject, renderState, partialTick);
+        long instanceId = getInstanceId(wrappedAnimatable, relatedObject);
+        renderState.addGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID, instanceId);
+        renderState.addGeckolibData(DataTickets.ANIMATABLE_MANAGER, wrappedAnimatable.getAnimatableInstanceCache().getManagerForId(instanceId));
+    }
+
+    @Override
+    public void addRenderData(T animatable, Void relatedObject, EntityJSLivingEntityRenderState renderState, float partialTick) {
+        super.addRenderData(ensureIAnimatableJS(animatable), relatedObject, renderState, partialTick);
+        renderState.addGeckolibData(EntityJSRenderStateData.ENTITY, animatable);
+    }
+
+    private T getRenderedEntity(EntityJSLivingEntityRenderState renderState) {
+        return (T) renderState.getGeckolibData(EntityJSRenderStateData.ENTITY);
+    }
+
+    @Override
+    public void scaleModelForRender(RenderPassInfo<EntityJSLivingEntityRenderState> renderPass, float widthScale, float heightScale) {
+        LivingEntity animatable = getRenderedEntity(renderPass.renderState());
         if (animatable instanceof WrappedAnimatableEntity wrappedAnimatableEntity) {
             animatable = wrappedAnimatableEntity.getOriginalEntity();
         }
-        if (builder.scaleModelForRender != null && this.animatable != null) {
-            final ContextUtils.ScaleModelRenderContext context = new ContextUtils.ScaleModelRenderContext(this, widthScale, heightScale, poseStack, animatable, model, isReRender, partialTick, packedLight, packedOverlay);
+        if (builder.scaleModelForRender != null && animatable != null) {
+            final ContextUtils.ScaleModelRenderContext context = new ContextUtils.ScaleModelRenderContext(this, widthScale, heightScale, renderPass.poseStack(), animatable, renderPass.model(), false, renderPass.renderState().getPartialTick(), renderPass.packedLight(), renderPass.packedOverlay());
             EntityJSHelperClass.consumerCallback(builder.scaleModelForRender, context, "[EntityJS]: Error in " + entityName() + "builder for field: scaleModelForRender.");
-            super.scaleModelForRender(widthScale, heightScale, poseStack, ensureIAnimatableJS(animatable), model, isReRender, partialTick, packedLight, packedOverlay);
-        } else
-            super.scaleModelForRender(widthScale, heightScale, poseStack, ensureIAnimatableJS(animatable), model, isReRender, partialTick, packedLight, packedOverlay);
+        }
+        super.scaleModelForRender(renderPass, widthScale, heightScale);
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        return (ResourceLocation) builder.textureResource.apply(entity);
+    public Identifier getTextureLocation(EntityJSLivingEntityRenderState renderState) {
+        return (Identifier) builder.textureResource.apply(getRenderedEntity(renderState));
     }
 
     @Override
-    public RenderType getRenderType(T animatable, ResourceLocation texture, @Nullable MultiBufferSource bufferSource, float partialTick) {
+    public RenderType getRenderType(EntityJSLivingEntityRenderState renderState, Identifier texture) {
+        T animatable = getRenderedEntity(renderState);
+        RenderType defaultRenderType = switch (builder.renderType) {
+            case SOLID -> RenderTypes.entitySolid(texture);
+            case CUTOUT -> RenderTypes.entityCutout(texture);
+            case TRANSLUCENT -> RenderTypes.entityTranslucent(texture);
+        };
         try {
-            if (builder.renderTypeFunction != null) {
-                return EntityJSHelperClass.convertToRenderType(builder.renderTypeFunction.apply(ensureIAnimatableJS(animatable)), defaultRenderType(animatable, texture));
+            if (builder.renderTypeFunction != null && animatable != null) {
+                return EntityJSHelperClass.convertToRenderType(builder.renderTypeFunction.apply(ensureIAnimatableJS(animatable)), defaultRenderType);
             }
         } catch (Exception e) {
             EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Error in " + entityName() + "builder for field: renderTypeFunction.", e);
         }
-        return defaultRenderType(animatable, texture);
-    }
-
-    private RenderType defaultRenderType(T animatable, ResourceLocation texture) {
-        return switch (ensureIAnimatableJS(animatable).getBuilder().renderType) {
-            case SOLID -> RenderType.entitySolid(texture);
-            case CUTOUT -> RenderType.entityCutout(texture);
-            case TRANSLUCENT -> RenderType.entityTranslucent(texture);
-        };
+        return defaultRenderType;
     }
 
 
     @Override
-    public void render(T a, float entityYaw, float partialTick,
-                       PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-        LivingEntity animatable = a;
+    public void submit(EntityJSLivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState) {
+        LivingEntity animatable = getRenderedEntity(renderState);
         if (animatable instanceof WrappedAnimatableEntity wrappedAnimatableEntity) {
             animatable = wrappedAnimatableEntity.getOriginalEntity();
         }
-        if (builder.render != null && this.animatable != null) {
-            final ContextUtils.RenderContextCustom<T> context = new ContextUtils.RenderContextCustom<>(ensureIAnimatableJS(animatable), entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        if (builder.render != null && animatable != null) {
+            float entityYaw = renderState.getOrDefaultGeckolibData(DataTickets.ENTITY_YAW, 0.0F);
+            final ContextUtils.RenderContextCustom<T> context = new ContextUtils.RenderContextCustom<>(ensureIAnimatableJS(animatable), entityYaw, renderState.getPartialTick(), poseStack, renderState, submitNodeCollector, cameraRenderState, renderState.getPackedLight());
             EntityJSHelperClass.consumerCallback(builder.render, context, "[EntityJS]: Error in " + entityName() + "builder for field: render.");
-            super.render(ensureIAnimatableJS(animatable), entityYaw, partialTick, poseStack, bufferSource, packedLight);
-        } else {
-            super.render(ensureIAnimatableJS(animatable), entityYaw, partialTick, poseStack, bufferSource, packedLight);
         }
+        super.submit(renderState, poseStack, submitNodeCollector, cameraRenderState);
     }
 
     @Override
-    protected void applyRotations(T a, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTick, float nativeScale) {
-        LivingEntity animatable = a;
-        if (animatable instanceof WrappedAnimatableEntity wrappedAnimatableEntity) {
-            animatable = wrappedAnimatableEntity.getOriginalEntity();
-        }
-        if (isShaking(ensureIAnimatableJS(animatable)))
-            rotationYaw += (float) (Math.cos(animatable.tickCount * 3.25d) * Math.PI * 0.4d);
-
-        if (!animatable.hasPose(Pose.SLEEPING))
-            poseStack.mulPose(Axis.YP.rotationDegrees(180f - rotationYaw));
-
-        if (animatable instanceof LivingEntity livingEntity) {
-            if (livingEntity.deathTime > 0 && builder.defaultDeathPose) {
-                float deathRotation = (livingEntity.deathTime + partialTick - 1f) / 20f * 1.6f;
-
-                poseStack.mulPose(Axis.ZP.rotationDegrees(Math.min(Mth.sqrt(deathRotation), 1) * getDeathMaxRotation(ensureIAnimatableJS(animatable))));
-            } else if (livingEntity.isAutoSpinAttack()) {
-                poseStack.mulPose(Axis.XP.rotationDegrees(-90f - livingEntity.getXRot()));
-                poseStack.mulPose(Axis.YP.rotationDegrees((livingEntity.tickCount + partialTick) * -75f));
-            } else if (animatable.hasPose(Pose.SLEEPING)) {
-                Direction bedOrientation = livingEntity.getBedOrientation();
-
-                poseStack.mulPose(Axis.YP.rotationDegrees(bedOrientation != null ? RenderUtil.getDirectionAngle(bedOrientation) : rotationYaw));
-                poseStack.mulPose(Axis.ZP.rotationDegrees(getDeathMaxRotation(ensureIAnimatableJS(animatable))));
-                poseStack.mulPose(Axis.YP.rotationDegrees(270f));
-            } else if (LivingEntityRenderer.isEntityUpsideDown(livingEntity)) {
-                poseStack.translate(0, (animatable.getBbHeight() + 0.1f) / nativeScale, 0);
-                poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
-            }
-        }
+    protected void applyRotations(RenderPassInfo<EntityJSLivingEntityRenderState> renderPass, PoseStack poseStack, float nativeScale) {
+        super.applyRotations(renderPass, poseStack, nativeScale);
     }
 
     /**

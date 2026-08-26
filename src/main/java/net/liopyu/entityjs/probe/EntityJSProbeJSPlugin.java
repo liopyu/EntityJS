@@ -1,8 +1,8 @@
 package net.liopyu.entityjs.probe;
 
 import dev.latvian.mods.kubejs.registry.RegistryKubeEvent;
-import dev.latvian.mods.kubejs.util.KubeResourceLocation;
-import moe.wolfgirl.probejs.plugin.ProbeJSPlugin;
+import dev.latvian.mods.kubejs.util.KubeIdentifier;
+/*import moe.wolfgirl.probejs.plugin.ProbeJSPlugin;
 import moe.wolfgirl.probejs.java.ClassRegistry;
 import moe.wolfgirl.probejs.java.members.ClassInfo;
 import moe.wolfgirl.probejs.typescript.ClassPath;
@@ -16,7 +16,7 @@ import moe.wolfgirl.probejs.typescript.document.base.KindAware;
 import moe.wolfgirl.probejs.typescript.document.base.Type;
 import moe.wolfgirl.probejs.typescript.document.members.MethodDecl;
 import moe.wolfgirl.probejs.typescript.document.members.ParamDecl;
-import moe.wolfgirl.probejs.typescript.document.types.special.NamespacedType;
+import moe.wolfgirl.probejs.typescript.document.types.special.NamespacedType;*/
 import net.liopyu.entityjs.builders.misc.CustomEntityBuilder;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.builders.misc.EntityReflection;
@@ -55,8 +55,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
-    private static final ClassPath ENTITYJS_TYPES = ClassPath.special("types.EntityJS");
+public class EntityJSProbeJSPlugin/* extends ProbeJSPlugin */{
+   /* private static final ClassPath ENTITYJS_TYPES = ClassPath.special("types.EntityJS");
     private static final NamespacedType OVERRIDE_METHOD_KEY = Types.namespaced(ENTITYJS_TYPES, "OverrideMethodKey");
     private static final NamespacedType OVERRIDE_METHOD_KEY_FOR_ENTITY = Types.namespaced(ENTITYJS_TYPES, "OverrideMethodKeyForEntity");
     private static final NamespacedType OVERRIDE_METHOD_KEY_FOR_ENTITY_CLASS = Types.namespaced(ENTITYJS_TYPES, "OverrideMethodKeyForEntityClass");
@@ -218,7 +218,7 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                         Types.parameterized(OVERRIDE_METHOD_KEY_FOR_ENTITY_CLASS_NAME, Types.variable("T")),
                         Types.parameterized(ENTITY_FOR_ENTITY_CLASS_NAME, Types.variable("T"))
                 ),
-                param("id", input(Types.clazz(KubeResourceLocation.class))),
+                param("id", input(Types.clazz(KubeIdentifier.class))),
                 param("entityClass", input(Types.variable("T"))),
                 param("modifyBuilder", builderCallback(Types.parameterized(MODIFY_BUILDER_FOR_ENTITY_CLASS_NAME, Types.variable("T"))))
         ));
@@ -229,7 +229,7 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                         Types.parameterized(OVERRIDE_METHOD_KEY_FOR_ENTITY_CLASS, Types.variable("T")),
                         Types.parameterized(ENTITY_FOR_ENTITY_CLASS, Types.variable("T"))
                 ),
-                param("id", input(Types.clazz(KubeResourceLocation.class))),
+                param("id", input(Types.clazz(KubeIdentifier.class))),
                 param("entityClass", input(new ImportedRawType(
                         Set.of(classPath(Class.class)),
                         symbols -> "T extends " + symbol(symbols, Class.class) + "<any> ? T : never"
@@ -243,7 +243,7 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                         Types.parameterized(OVERRIDE_METHOD_KEY_FOR_ENTITY_CLASS, Types.variable("T")),
                         Types.parameterized(ENTITY_FOR_ENTITY_CLASS, Types.variable("T"))
                 ),
-                param("id", input(Types.clazz(KubeResourceLocation.class))),
+                param("id", input(Types.clazz(KubeIdentifier.class))),
                 param("entityClass", input(new ImportedRawType(
                         Set.of(classPath(Class.class)),
                         symbols -> "T extends " + symbol(symbols, Class.class) + "<any> ? never : T"
@@ -990,5 +990,5 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
             this.entityClassName = Types.namespaced(ENTITYJS_TYPES, entityTypeAlias.replace("EntityType", "EntityClassName"));
             this.builderClass = builderClass;
         }
-    }
+    }*/
 }

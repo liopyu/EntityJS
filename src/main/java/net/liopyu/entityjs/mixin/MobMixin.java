@@ -7,7 +7,8 @@ import net.liopyu.entityjs.util.overrides.CallbackUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.implementation.MobAccessor;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -179,7 +180,7 @@ public class MobMixin implements MobAccessor {
     }
 
     @Inject(method = "doHurtTarget", at = @At("RETURN"), remap = true, cancellable = true)
-    public void doHurtTarget(Entity pEntity, CallbackInfoReturnable<Boolean> cir) {
+    public void doHurtTarget(ServerLevel level, Entity pEntity, CallbackInfoReturnable<Boolean> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyMobBuilder builder) {
             if (entityJs$builder != null && builder.onHurtTarget != null) {
                 final ContextUtils.LineOfSightContext context = new ContextUtils.LineOfSightContext(pEntity, entityJs$getLivingEntity());
@@ -266,7 +267,7 @@ public class MobMixin implements MobAccessor {
     protected void getAmbientSound(CallbackInfoReturnable<SoundEvent> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyMobBuilder builder) {
             if (builder.setAmbientSound != null) {
-                cir.setReturnValue(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setAmbientSound));
+                cir.setReturnValue(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setAmbientSound));
             }
         }
     }

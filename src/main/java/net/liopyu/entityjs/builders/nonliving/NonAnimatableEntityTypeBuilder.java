@@ -2,8 +2,9 @@ package net.liopyu.entityjs.builders.nonliving;
 
 import dev.latvian.mods.kubejs.util.Cast;
 import dev.latvian.mods.kubejs.util.UtilsJS;
-import net.liopyu.entityjs.util.overrides.CallbackInvoker;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
@@ -17,7 +18,6 @@ public class NonAnimatableEntityTypeBuilder<B extends Entity> {
 
     public EntityType<B> get() {
         var js = this.builder;
-        CallbackInvoker.wrapCallbackFields(js);
         var builder = EntityType.Builder.of(js.factory(), js.mobCategory);
         builder
 
@@ -36,7 +36,7 @@ public class NonAnimatableEntityTypeBuilder<B extends Entity> {
         if (js.immuneTo != null && js.immuneTo.length > 0) {
             final Block[] blocks = new Block[js.immuneTo.length];
             for (int i = 0; i < js.immuneTo.length; i++) {
-                blocks[i] = BuiltInRegistries.BLOCK.get(js.immuneTo[i]);
+                blocks[i] = BuiltInRegistries.BLOCK.getValue(js.immuneTo[i]);
             }
             builder.immuneTo(blocks);
         }
@@ -44,7 +44,7 @@ public class NonAnimatableEntityTypeBuilder<B extends Entity> {
             builder.noSummon();
         }
 
-        return Cast.to(builder.build(js.id.toString())); // If this fails, uh... do better?
+        return Cast.to(builder.build(ResourceKey.create(Registries.ENTITY_TYPE, js.id))); // If this fails, uh... do better?
     }
 
 }

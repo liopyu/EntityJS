@@ -18,7 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
@@ -132,7 +132,7 @@ public abstract class EntityMixin implements IEntityJS {
 
     @Unique
     private static boolean entityjs$isServerSyncedDataSide(Entity entity) {
-        return !entity.level().isClientSide;
+        return !entity.level().isClientSide();
     }
 
     @Unique
@@ -167,7 +167,7 @@ public abstract class EntityMixin implements IEntityJS {
         Entity self = (Entity) (Object) this;
         UUID id = self.getUUID();
 
-        if (self.level().isClientSide) {
+        if (self.level().isClientSide()) {
             var opt = ClientCache.getType(id, name);
             var tag = ClientCache.get(id, name);
             if (tag == null) return null;
@@ -286,7 +286,7 @@ public abstract class EntityMixin implements IEntityJS {
     }
 
     @Inject(method = "causeFallDamage", at = @At("RETURN"), remap = true, cancellable = true)
-    public void causeFallDamage(float pFallDistance, float pMultiplier, DamageSource pSource, CallbackInfoReturnable<Boolean> cir) {
+    public void causeFallDamage(double pFallDistance, float pMultiplier, DamageSource pSource, CallbackInfoReturnable<Boolean> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyEntityBuilder builder) {
             if (builder.onFall != null) {
                 final ContextUtils.EEntityFallDamageContext context = new ContextUtils.EEntityFallDamageContext(entityJs$getLivingEntity(), pMultiplier, pFallDistance, pSource);
@@ -594,7 +594,7 @@ public abstract class EntityMixin implements IEntityJS {
     protected void getSwimSplashSound(CallbackInfoReturnable<SoundEvent> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyEntityBuilder builder) {
             if (builder.setSwimSplashSound == null) return;
-            cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSplashSound)));
+            cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSplashSound)));
 
         }
     }
@@ -615,7 +615,7 @@ public abstract class EntityMixin implements IEntityJS {
     protected void getSwimSound(CallbackInfoReturnable<SoundEvent> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyEntityBuilder builder) {
             if (builder.setSwimSound == null) return;
-            cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSound)));
+            cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSound)));
 
         }
     }
@@ -729,7 +729,7 @@ public abstract class EntityMixin implements IEntityJS {
     }
 
     @Inject(method = "interact", at = @At("RETURN"), remap = true, cancellable = true)
-    public void onInteract(Player pPlayer, InteractionHand pHand, CallbackInfoReturnable<InteractionResult> cir) {
+    public void onInteract(Player pPlayer, InteractionHand pHand, Vec3 hitLocation, CallbackInfoReturnable<InteractionResult> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyEntityBuilder builder) {
             if (builder.onInteract != null) {
                 final ContextUtils.EntityInteractContext context = new ContextUtils.EntityInteractContext(entityJs$getLivingEntity(), pPlayer, pHand);
@@ -746,7 +746,7 @@ public abstract class EntityMixin implements IEntityJS {
     }
 
     @Inject(method = "mayInteract", at = @At("RETURN"), remap = true, cancellable = true)
-    public void mayInteract(Level pLevel, BlockPos pPos, CallbackInfoReturnable<Boolean> cir) {
+    public void mayInteract(ServerLevel pLevel, BlockPos pPos, CallbackInfoReturnable<Boolean> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyEntityBuilder builder) {
             if (builder.mayInteract != null) {
                 final ContextUtils.EMayInteractContext context = new ContextUtils.EMayInteractContext(pLevel, pPos, entityJs$getLivingEntity());
@@ -761,10 +761,10 @@ public abstract class EntityMixin implements IEntityJS {
 
 
     @Inject(method = "canTrample", at = @At("RETURN"), remap = false, cancellable = true)
-    public void canTrample(BlockState state, BlockPos pos, float fallDistance, CallbackInfoReturnable<Boolean> cir) {
+    public void canTrample(ServerLevel level, BlockState state, BlockPos pos, double fallDistance, CallbackInfoReturnable<Boolean> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyEntityBuilder builder) {
             if (builder.canTrample != null) {
-                final ContextUtils.ECanTrampleContext context = new ContextUtils.ECanTrampleContext(state, pos, fallDistance, entityJs$getLivingEntity());
+                final ContextUtils.ECanTrampleContext context = new ContextUtils.ECanTrampleContext(level, state, pos, fallDistance, entityJs$getLivingEntity());
                 Object obj = entityJs$withReturnFallback("canTrample", cir, () -> builder.canTrample.test(context));
                 if (obj instanceof Boolean) {
                     cir.setReturnValue((boolean) obj);

@@ -65,7 +65,7 @@ public class EventHandlers {
             for (BaseNonAnimatableEntityBuilder<?> b : BaseNonAnimatableEntityBuilder.thisList) {
                 if (b instanceof ArrowEntityJSBuilder builder) {
                     if (!builder.noItem && builder.canShootFromDispenser) {
-                        var item = BuiltInRegistries.ITEM.get(builder.item.id);
+                        var item = BuiltInRegistries.ITEM.getValue(builder.item.id);
                         DispenserBlock.registerProjectileBehavior(item);
                     }
                 }
@@ -73,19 +73,19 @@ public class EventHandlers {
             for (ProjectileEntityBuilder<?> p : ProjectileEntityBuilder.thisList) {
                 var b = (ProjectileEntityJSBuilder) p;
                 if (!b.noItem && b.canShootFromDispenser) {
-                    var item = BuiltInRegistries.ITEM.get(b.item.id);
+                    var item = BuiltInRegistries.ITEM.getValue(b.item.id);
                     DispenserBlock.registerProjectileBehavior(item);
                 }
             }
             for (BaseEntityBuilder<?> b : BaseEntityBuilder.thisList) {
                 if (b instanceof TridentJSBuilder builder) {
                     if (!builder.noItem && builder.canShootFromDispenser) {
-                        var item = BuiltInRegistries.ITEM.get(builder.item.id);
+                        var item = BuiltInRegistries.ITEM.getValue(builder.item.id);
                         DispenserBlock.registerProjectileBehavior(item);
                     }
                 } else if (b instanceof ProjectileAnimatableJSBuilder builder) {
                     if (!builder.noItem && builder.canShootFromDispenser) {
-                        var item = BuiltInRegistries.ITEM.get(builder.item.id);
+                        var item = BuiltInRegistries.ITEM.getValue(builder.item.id);
                         DispenserBlock.registerProjectileBehavior(item);
                     }
                 }

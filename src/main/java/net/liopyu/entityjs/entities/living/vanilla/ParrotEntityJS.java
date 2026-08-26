@@ -20,7 +20,6 @@ import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.OverrideUtils;
 import net.liopyu.entityjs.util.EventHandlers;
 import net.liopyu.entityjs.util.ModKeybinds;
-import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -34,7 +33,7 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -56,13 +55,13 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.Parrot;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.parrot.Parrot;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.*;
@@ -74,14 +73,14 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.util.GeckoLibUtil;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.util.GeckoLibUtil;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.ArrayList;
@@ -91,7 +90,6 @@ import java.util.UUID;
 
 import static net.minecraft.tags.ItemTags.PARROT_POISONOUS_FOOD;
 
-@MethodsReturnNonnullByDefault // Just remove the countless number of warnings present
 @ParametersAreNonnullByDefault
 public class ParrotEntityJS extends Parrot implements IAnimatableJS {
     private final AnimatableInstanceCache getAnimatableInstanceCache;
@@ -202,36 +200,31 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
 
 
     //Some logic overrides up here because there are different implementations in the other builders.
-
-
+    private static final Brain.Provider<ParrotEntityJS> BRAIN_PROVIDER = Brain.provider(
+            java.util.List.of(),
+            entity -> java.util.List.of()
+    );
     @Override
-    protected Brain.Provider<?> brainProvider() {
-        if (EventHandlers.buildBrainProvider.hasListeners(getTypeId())) {
+    protected Brain<ParrotEntityJS> makeBrain(Brain.Packed packedBrain) {
+        Brain.Provider<ParrotEntityJS> provider = BRAIN_PROVIDER;
+        if (EventHandlers.buildBrainProvider.hasListeners()) {
             final BuildBrainProviderEventJS<ParrotEntityJS> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
-            return event.provide();
-        } else {
-            return super.brainProvider();
+            provider = Cast.to(event.provide());
         }
-    }
-
-    @Override
-    protected Brain<ParrotEntityJS> makeBrain(Dynamic<?> p_21069_) {
-        if (EventHandlers.buildBrain.hasListeners(getTypeId())) {
-            final Brain<ParrotEntityJS> brain = Cast.to(brainProvider().makeBrain(p_21069_));
+        final Brain<ParrotEntityJS> brain = provider.makeBrain(this, packedBrain);
+        if (EventHandlers.buildBrain.hasListeners()) {
             EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
-            return brain;
-        } else {
-            return Cast.to(super.makeBrain(p_21069_));
         }
+        return brain;
     }
 
     @Override
     protected void registerGoals() {
-        if (EventHandlers.addGoalTargets.hasListeners(getTypeId())) {
+        if (EventHandlers.addGoalTargets.hasListeners()) {
             EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(this, targetSelector), getTypeId());
         }
-        if (EventHandlers.addGoalSelectors.hasListeners(getTypeId())) {
+        if (EventHandlers.addGoalSelectors.hasListeners()) {
             EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(this, goalSelector), getTypeId());
         }
     }
@@ -291,59 +284,38 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
             return false;
         }
     }
-
     @Override
     public AgeableMob getBreedOffspring(ServerLevel serverLevel, AgeableMob ageableMob) {
         if (builder.setBreedOffspring != null) {
             final ContextUtils.BreedableEntityContext context = new ContextUtils.BreedableEntityContext(this, ageableMob, serverLevel);
-            Object result = OverrideUtils.with(() -> builder.get().create(serverLevel), () -> builder.setBreedOffspring.apply(context));
-            if (result instanceof AgeableMob mob) {
-                return (AgeableMob) mob;
-            }
-            Object obj = EntityJSHelperClass.convertObjectToDesired(result, "resourcelocation");
-            if (obj instanceof ResourceLocation resourceLocation) {
-                EntityType<?> breedOffspringType = BuiltInRegistries.ENTITY_TYPE.get(resourceLocation);
-                if (breedOffspringType != null) {
-                    Object breedOffspringEntity = breedOffspringType.create(serverLevel);
-                    if (breedOffspringEntity instanceof TamableAnimal animal) {
-                        UUID uuid = this.getOwnerUUID();
-                        if (uuid != null) {
-                            animal.setOwnerUUID(uuid);
+            Object result = OverrideUtils.with(() -> builder.get().create(serverLevel, EntitySpawnReason.BREEDING), () -> builder.setBreedOffspring.apply(context));
+            if (result instanceof AgeableMob offspring) return offspring;
+            Object converted = EntityJSHelperClass.convertObjectToDesired(result, "resourcelocation");
+            if (converted instanceof Identifier id) {
+                EntityType<?> offspringType = BuiltInRegistries.ENTITY_TYPE.getValue(id);
+                if (offspringType != null) {
+                    Entity created = offspringType.create(serverLevel, EntitySpawnReason.BREEDING);
+                    if (this instanceof TamableAnimal parent && created instanceof TamableAnimal animal) {
+                        LivingEntity owner = parent.getOwner();
+                        if (owner != null) {
+                            animal.setOwner(owner);
                             animal.setTame(true, true);
                         }
-                        return (AgeableMob) breedOffspringEntity;
-                    } else if (breedOffspringEntity instanceof AgeableMob) {
-                        return (AgeableMob) breedOffspringEntity;
                     }
+                    if (created instanceof AgeableMob offspring) return offspring;
                 }
             }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid resource location or Entity Type for breedOffspring: " + obj + ". Must return a TamableAnimal/AgableMob ResourceLocation. Defaulting to super method: " + builder.get());
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid breedOffspring value: " + result + ". Defaulting to the builder entity type.");
         }
-        return builder.get().create(serverLevel);
+        return builder.get().create(serverLevel, EntitySpawnReason.BREEDING);
     }
-
-
     @Override
-    public boolean hurt(DamageSource pSource, float pAmount) {
-        if (this.isInvulnerableTo(pSource)) {
-            return false;
-        } else {
-            if (!this.level().isClientSide) {
-                this.setOrderedToSit(false);
-            }
-            return super.hurt(pSource, pAmount);
-        }
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (this.isInvulnerableTo(level, source)) return false;
+        this.setOrderedToSit(false);
+        return super.hurtServer(level, source, damage);
     }
 
-    @Override
-    public void addAdditionalSaveData(CompoundTag pCompound) {
-        super.addAdditionalSaveData(pCompound);
-    }
-
-    @Override
-    public void readAdditionalSaveData(CompoundTag pCompound) {
-        super.readAdditionalSaveData(pCompound);
-    }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder p_326347_) {
@@ -432,7 +404,7 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         ItemStack itemstack = p_27584_.getItemInHand(p_27585_);
         if (this.isFood(itemstack)) {
             int i = this.getAge();
-            if (!this.level().isClientSide && i == 0 && this.canFallInLove()) {
+            if (!this.level().isClientSide() && i == 0 && this.canFallInLove()) {
                 this.usePlayerItem(p_27584_, p_27585_, itemstack);
                 this.setInLove(p_27584_);
                 return InteractionResult.SUCCESS;
@@ -441,10 +413,10 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
             if (this.isBaby()) {
                 this.usePlayerItem(p_27584_, p_27585_, itemstack);
                 this.ageUp(getSpeedUpSecondsWhenFeeding(-i), true);
-                return InteractionResult.sidedSuccess(this.level().isClientSide);
+                return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
             }
 
-            if (this.level().isClientSide) {
+            if (this.level().isClientSide()) {
                 return InteractionResult.CONSUME;
             }
         }
@@ -475,7 +447,7 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
                         );
             }
 
-            if (!this.level().isClientSide) {
+            if (!this.level().isClientSide()) {
                 if (this.random.nextInt(10) == 0 && !net.neoforged.neoforge.event.EventHooks.onAnimalTame(this, pPlayer)) {
                     this.tame(pPlayer);
                     this.level().broadcastEntityEvent(this, (byte) 7);
@@ -484,14 +456,14 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
                 }
             }
 
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
+            return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         } else if (!itemstack.is(ItemTags.PARROT_POISONOUS_FOOD)) {
             if (!this.isFlying() && this.isTame() && this.isOwnedBy(pPlayer)) {
-                if (!this.level().isClientSide) {
+                if (!this.level().isClientSide()) {
                     this.setOrderedToSit(!this.isOrderedToSit());
                 }
 
-                return InteractionResult.sidedSuccess(this.level().isClientSide);
+                return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
             } else {
                 return superMobInteract(pPlayer, pHand);
             }
@@ -502,20 +474,19 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
                 this.hurt(this.damageSources().playerAttack(pPlayer), Float.MAX_VALUE);
             }
 
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
+            return this.level().isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
         }
     }
 
     //Mob Overrides
-
     @Override
-    public boolean doHurtTarget(Entity pEntity) {
+    public boolean doHurtTarget(ServerLevel level, Entity target) {
         if (builder != null && builder.onHurtTarget != null) {
-            final ContextUtils.LineOfSightContext context = new ContextUtils.LineOfSightContext(pEntity, this);
-            EntityJSHelperClass.consumerCallback(builder.onHurtTarget, context, "[EntityJS]: Error in " + entityName() + "builder for field: onHurtTarget.");
-
+            final ContextUtils.EntityEntityServerLevelContext context = new ContextUtils.EntityEntityServerLevelContext(level, this, target);
+            return OverrideUtils.resultBeforeFallback(() -> super.doHurtTarget(level, target), () ->
+                    EntityJSHelperClass.consumerCallback(builder.onHurtTarget, context, "[EntityJS]: Error in " + entityName() + "builder for field: onHurtTarget."));
         }
-        return super.doHurtTarget(pEntity);
+        return super.doHurtTarget(level, target);
     }
 
     public void onJump() {
@@ -620,7 +591,6 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
 
         // Adjust the Y component of the velocity to the calculated jump power
         this.setDeltaMovement(currentVelocity.x, jumpPower, currentVelocity.z);
-        this.hasImpulse = true;
         if (this.isSprinting()) {
             // If sprinting, add a horizontal impulse for forward boost
             float yawRadians = this.getYRot() * 0.017453292F;
@@ -632,8 +602,6 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
                     )
             );
         }
-
-        this.hasImpulse = true;
         onJump();
         CommonHooks.onLivingJump(this);
     }
@@ -670,42 +638,38 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for shouldStayCloseToLeashHolder from entity: " + entityName() + ". Value: " + value + ". Must be a boolean. Defaulting to " + super.shouldStayCloseToLeashHolder());
         return super.shouldStayCloseToLeashHolder();
     }
-
-
-    public boolean canFireProjectileWeaponPredicate(ProjectileWeaponItem projectileWeapon) {
+    public boolean canFireProjectileWeaponPredicate(ItemStack projectileWeapon) {
         if (builder.canFireProjectileWeaponPredicate != null) {
             final ContextUtils.EntityProjectileWeaponContext context = new ContextUtils.EntityProjectileWeaponContext(projectileWeapon, this);
             Object obj = OverrideUtils.with(() -> false, () -> builder.canFireProjectileWeaponPredicate.test(context));
-            if (obj instanceof Boolean) {
-                return (boolean) obj;
-            }
+            if (obj instanceof Boolean b) return b;
             EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canFireProjectileWeaponPredicate from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to false.");
         }
         return false;
     }
-
-
-    public boolean canFireProjectileWeapons(ProjectileWeaponItem projectileWeapon) {
+    public boolean canFireProjectileWeapons(ItemStack projectileWeapon) {
         if (builder.canFireProjectileWeapon != null) {
-            return OverrideUtils.with(() -> super.canFireProjectileWeapon(projectileWeapon), () -> builder.canFireProjectileWeapon.test(projectileWeapon.getDefaultInstance()) && projectileWeapon instanceof ProjectileWeaponItem);
+            return OverrideUtils.with(() -> false, () -> projectileWeapon.getItem() instanceof ProjectileWeaponItem && builder.canFireProjectileWeapon.test(projectileWeapon));
         }
-        return super.canFireProjectileWeapon(projectileWeapon);
+        return false;
     }
-
     @Override
-    public boolean canFireProjectileWeapon(ProjectileWeaponItem projectileWeapon) {
-        if (canFireProjectileWeapons(projectileWeapon) || canFireProjectileWeaponPredicate(projectileWeapon)) {
-            return canFireProjectileWeapons(projectileWeapon) && canFireProjectileWeaponPredicate(projectileWeapon);
+    public boolean canUseNonMeleeWeapon(ItemStack projectileWeapon) {
+        boolean hasSimplePredicate = builder.canFireProjectileWeapon != null;
+        boolean hasContextPredicate = builder.canFireProjectileWeaponPredicate != null;
+        if (hasSimplePredicate || hasContextPredicate) {
+            boolean simpleResult = !hasSimplePredicate || canFireProjectileWeapons(projectileWeapon);
+            boolean contextResult = !hasContextPredicate || canFireProjectileWeaponPredicate(projectileWeapon);
+            return simpleResult && contextResult;
         }
-        return super.canFireProjectileWeapon(projectileWeapon);
+        return super.canUseNonMeleeWeapon(projectileWeapon);
     }
-
 
     @Nullable
     @Override
     public SoundEvent getAmbientSound() {
         if (builder.setAmbientSound != null) {
-            return BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setAmbientSound);
+            return BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setAmbientSound);
         } else {
             return super.getAmbientSound();
         }
@@ -726,42 +690,35 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
 
 
     @Override
-    protected boolean shouldDespawnInPeaceful() {
-        return Objects.requireNonNullElseGet(builder.shouldDespawnInPeaceful, super::shouldDespawnInPeaceful);
-    }
-
-    @Override
     public boolean isPersistenceRequired() {
         return Objects.requireNonNullElseGet(builder.isPersistenceRequired, super::isPersistenceRequired);
     }
-
     @Override
-    public AABB getAttackBoundingBox() {
+    public AABB getAttackBoundingBox(double horizontalExpansion) {
         if (builder.getAttackBoundingBox != null) {
-            Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(super::getAttackBoundingBox, () -> builder.getAttackBoundingBox.apply(this)), "aabb");
-            if (obj != null) {
-                return (AABB) obj;
-            }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for getAttackBoundingBox from entity: " + entityName() + ". Value: " + obj + ". Must be an AABB. Defaulting to " + super.getAttackBoundingBox());
+            var context = new ContextUtils.AttackBoundingBoxContext(this, horizontalExpansion);
+            Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(() -> super.getAttackBoundingBox(horizontalExpansion), () -> builder.getAttackBoundingBox.apply(context)), "aabb");
+            if (obj != null) return (AABB) obj;
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for getAttackBoundingBox from entity: " + entityName() + ". Value: " + obj + ". Must be an AABB. Defaulting to " + super.getAttackBoundingBox(horizontalExpansion));
         }
-        return super.getAttackBoundingBox();
+        return super.getAttackBoundingBox(horizontalExpansion);
     }
 
     //(Base LivingEntity/Entity Overrides)
     @Override
-    public boolean isAlliedTo(Entity pEntity) {
+    public boolean isAlliedTo(@Nullable net.minecraft.world.scores.Team other) {
         if (builder.isAlliedTo != null) {
-            final ContextUtils.LineOfSightContext context = new ContextUtils.LineOfSightContext(pEntity, this);
+            final ContextUtils.TeamEntityContext context = new ContextUtils.TeamEntityContext(this, other);
             try {
-                Object obj = OverrideUtils.with(() -> super.isAlliedTo(pEntity), () -> builder.isAlliedTo.test(context));
+                Object obj = OverrideUtils.with(() -> super.isAlliedTo(other), () -> builder.isAlliedTo.test(context));
                 if (obj instanceof Boolean b) return b;
-                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for isAlliedTo from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.isAlliedTo(pEntity));
+                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for isAlliedTo from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.isAlliedTo(other));
             } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Invalid return value for isAlliedTo from entity: " + entityName() + ". Must be a boolean. Defaulting to " + super.isAlliedTo(pEntity), e);
-                return super.isAlliedTo(pEntity);
+                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Invalid isAlliedTo return. Defaulting to " + super.isAlliedTo(other), e);
+                return super.isAlliedTo(other);
             }
         }
-        return super.isAlliedTo(pEntity);
+        return super.isAlliedTo(other);
     }
 
     @Override
@@ -862,8 +819,8 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
     }
 
     @Override
-    protected void blockedByShield(@NotNull LivingEntity p_21246_) {
-        super.blockedByShield(p_21246_);
+    protected void blockedByItem(@NotNull LivingEntity p_21246_) {
+        super.blockedByItem(p_21246_);
         if (builder.onBlockedByShield != null) {
             var context = new ContextUtils.LivingEntityContext(this, p_21246_);
             EntityJSHelperClass.consumerCallback(builder.onBlockedByShield, context, "[EntityJS]: Error in " + entityName() + "builder for field: onDecreaseAirSupply.");
@@ -890,19 +847,19 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
             super.onEffectAdded(effectInstance, entity);
         }
     }
-
-
     @Override
-    protected void onEffectRemoved(@NotNull MobEffectInstance effectInstance) {
-
+    protected void onEffectsRemoved(java.util.Collection<MobEffectInstance> effects) {
         if (builder.onEffectRemoved != null) {
-            final ContextUtils.OnEffectContext context = new ContextUtils.OnEffectContext(effectInstance, this);
-            EntityJSHelperClass.consumerCallback(builder.onEffectRemoved, context, "[EntityJS]: Error in " + entityName() + "builder for field: onEffectRemoved.");
+            OverrideUtils.replaceFallback(() -> super.onEffectsRemoved(effects), () -> {
+                for (MobEffectInstance effectInstance : effects) {
+                    final ContextUtils.OnEffectContext context = new ContextUtils.OnEffectContext(effectInstance, this);
+                    EntityJSHelperClass.consumerCallback(builder.onEffectRemoved, context, "[EntityJS]: Error in onEffectRemoved.");
+                }
+            });
         } else {
-            super.onEffectRemoved(effectInstance);
+            super.onEffectsRemoved(effects);
         }
     }
-
 
     @Override
     public void heal(float amount) {
@@ -947,7 +904,7 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
     protected boolean thisJumping = false;
 
     public boolean ableToJump() {
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLLoader.getCurrent().getDist() == Dist.CLIENT) {
             return Minecraft.getInstance().options.keyJump.isDown() && this.onGround();
         }
         return false;
@@ -1037,28 +994,22 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         }
         return super.canAddPassenger(entity);
     }
-
-
     @Override
-    protected boolean shouldDropLoot() {
+    protected boolean shouldDropLoot(ServerLevel level) {
         if (builder.shouldDropLoot != null) {
             try {
-                Object obj = OverrideUtils.with(super::shouldDropLoot, () -> builder.shouldDropLoot.test(this));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for shouldDropLoot from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean, defaulting to " + super.shouldDropLoot());
-                }
+                Object obj = OverrideUtils.with(() -> super.shouldDropLoot(level), () -> builder.shouldDropLoot.test(this));
+                if (obj instanceof Boolean b) return b;
+                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid shouldDropLoot return. Defaulting to " + super.shouldDropLoot(level));
             } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: shouldDropLoot. Defaulting to " + super.shouldDropLoot(), e);
+                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in shouldDropLoot. Defaulting to " + super.shouldDropLoot(level), e);
             }
         }
-        return super.shouldDropLoot();
+        return super.shouldDropLoot(level);
     }
 
-
     @Override
-    protected boolean isAffectedByFluids() {
+    public boolean isAffectedByFluids() {
         if (builder.isAffectedByFluids != null) {
             try {
                 Object obj = OverrideUtils.with(super::isAffectedByFluids, () -> builder.isAffectedByFluids.test(this));
@@ -1108,24 +1059,18 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         }
         return super.isFlapping();
     }
-
-
     @Override
-    public int calculateFallDamage(float fallDistance, float pDamageMultiplier) {
+    protected int calculateFallDamage(double fallDistance, float damageMultiplier) {
         if (builder.calculateFallDamage != null) {
-            final ContextUtils.CalculateFallDamageContext context = new ContextUtils.CalculateFallDamageContext(fallDistance, pDamageMultiplier, this);
+            final ContextUtils.CalculateFallDamageContext context = new ContextUtils.CalculateFallDamageContext(fallDistance, damageMultiplier, this);
             try {
-                Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(() -> super.calculateFallDamage(fallDistance, pDamageMultiplier), () -> builder.calculateFallDamage.apply(context)), "integer");
-                if (obj != null) {
-                    return (int) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for calculateFallDamage from entity: " + entityName() + ". Value: " + obj + ". Must be an int, defaulting to " + super.calculateFallDamage(fallDistance, pDamageMultiplier));
-                }
+                Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(() -> super.calculateFallDamage(fallDistance, damageMultiplier), () -> builder.calculateFallDamage.apply(context)), "integer");
+                if (obj != null) return (int) obj;
             } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: calculateFallDamage. Defaulting to " + super.calculateFallDamage(fallDistance, pDamageMultiplier), e);
+                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in calculateFallDamage. Defaulting to " + super.calculateFallDamage(fallDistance, damageMultiplier), e);
             }
         }
-        return super.calculateFallDamage(fallDistance, pDamageMultiplier);
+        return super.calculateFallDamage(fallDistance, damageMultiplier);
     }
 
     @Override
@@ -1158,9 +1103,9 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
                 }
                 Object obj = EntityJSHelperClass.convertObjectToDesired(result, "resourcelocation");
                 if (obj != null) {
-                    return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) obj));
+                    return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) obj));
                 } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for setHurtSound from entity: " + entityName() + ". Value: " + result + ". Must be a ResourceLocation or String. Defaulting to \"minecraft:entity.generic.hurt\"");
+                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for setHurtSound from entity: " + entityName() + ". Value: " + result + ". Must be a Identifier or String. Defaulting to \"minecraft:entity.generic.hurt\"");
                 }
             } catch (Exception e) {
                 EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: setHurtSound. Defaulting to \"minecraft:entity.generic.hurt\"", e);
@@ -1169,40 +1114,6 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         return super.getHurtSound(p_21239_);
     }
 
-    @Override
-    public boolean canAttackType(@NotNull EntityType<?> entityType) {
-        if (builder.canAttackType != null) {
-            final ContextUtils.EntityTypeEntityContext context = new ContextUtils.EntityTypeEntityContext(this, entityType);
-            try {
-                Object obj = OverrideUtils.with(() -> super.canAttackType(entityType), () -> builder.canAttackType.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canAttackType from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canAttackType(entityType));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: canAttackType. Defaulting to " + super.canAttackType(entityType), e);
-            }
-        }
-        return super.canAttackType(entityType);
-    }
-
-    @Override
-    public float getScale() {
-        if (builder.scale != null) {
-            try {
-                Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(super::getScale, () -> builder.scale.apply(this)), "float");
-                if (obj != null) {
-                    return (float) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for scale from entity: " + entityName() + ". Value: " + obj + ". Must be a float. Defaulting to " + super.getScale());
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: scale. Defaulting to " + super.getScale(), e);
-            }
-        }
-        return super.getScale();
-    }
 
     @Override
     public boolean shouldDropExperience() {
@@ -1416,23 +1327,6 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         return super.attackable();
     }
 
-    @Override
-    public boolean canTakeItem(@NotNull ItemStack itemStack) {
-        if (builder.canTakeItem != null) {
-            final ContextUtils.EntityItemLevelContext context = new ContextUtils.EntityItemLevelContext(this, itemStack, this.level());
-            try {
-                Object obj = OverrideUtils.with(() -> super.canTakeItem(itemStack), () -> builder.canTakeItem.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTakeItem from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canTakeItem(itemStack));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: canTakeItem. Defaulting to " + super.canTakeItem(itemStack), e);
-            }
-        }
-        return super.canTakeItem(itemStack);
-    }
 
     @Override
     public boolean isSleeping() {
@@ -1451,23 +1345,6 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         return super.isSleeping();
     }
 
-    @Override
-    public boolean shouldRiderFaceForward(@NotNull Player player) {
-        if (builder.shouldRiderFaceForward != null) {
-            final ContextUtils.PlayerEntityContext context = new ContextUtils.PlayerEntityContext(player, this);
-            try {
-                Object obj = OverrideUtils.with(() -> super.shouldRiderFaceForward(player), () -> builder.shouldRiderFaceForward.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for shouldRiderFaceForward from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.shouldRiderFaceForward(player));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: shouldRiderFaceForward. Defaulting to " + super.shouldRiderFaceForward(player), e);
-            }
-        }
-        return super.shouldRiderFaceForward(player);
-    }
 
     @Override
     public boolean canFreeze() {
@@ -1484,38 +1361,18 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         return LivingEntityOverrides.isCurrentlyGlowing(this, builder, super::isCurrentlyGlowing);
     }
 
-    @Override
-    public boolean canDisableShield() {
-        if (builder.canDisableShield != null) {
-            try {
-                Object obj = OverrideUtils.with(super::canDisableShield, () -> builder.canDisableShield.test(this));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canDisableShield from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canDisableShield());
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: canDisableShield. Defaulting to " + super.canDisableShield(), e);
-            }
-        }
-        return super.canDisableShield();
-    }
 
     @Override
-    protected int getBaseExperienceReward() {
+    protected int getBaseExperienceReward(ServerLevel level) {
         if (builder.experienceReward != null) {
             try {
-                Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(super::getBaseExperienceReward, () -> builder.experienceReward.apply(this)), "integer");
-                if (obj != null) {
-                    return (int) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for experienceReward from entity: " + entityName() + ". Value: " + obj + ". Must be an integer. Defaulting to " + super.getBaseExperienceReward());
-                }
+                Object obj = EntityJSHelperClass.convertObjectToDesired(OverrideUtils.with(() -> super.getBaseExperienceReward(level), () -> builder.experienceReward.apply(this)), "integer");
+                if (obj != null) return (int) obj;
             } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: experienceReward. Defaulting to " + super.getBaseExperienceReward(), e);
+                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in experienceReward. Defaulting to " + super.getBaseExperienceReward(level), e);
             }
         }
-        return super.getBaseExperienceReward();
+        return super.getBaseExperienceReward(level);
     }
 
     @Override
@@ -1528,58 +1385,24 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         return LivingEntityOverrides.showVehicleHealth(this, builder, super::showVehicleHealth);
     }
 
-    @Override
-    public boolean canChangeDimensions(Level to, Level from) {
-        if (builder.canChangeDimensions != null) {
-            ContextUtils.ChangeDimensionsContext context = new ContextUtils.ChangeDimensionsContext(this, to, from);
-            try {
-                Object obj = OverrideUtils.with(() -> super.canChangeDimensions(to, from), () -> builder.canChangeDimensions.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canChangeDimensions from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canChangeDimensions(to, from));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: canChangeDimensions. Defaulting to " + super.canChangeDimensions(to, from), e);
-            }
-        }
-        return super.canChangeDimensions(to, from);
-    }
 
     @Override
-    public boolean mayInteract(@NotNull Level p_146843_, @NotNull BlockPos p_146844_) {
+    public boolean mayInteract(@NotNull ServerLevel level, @NotNull BlockPos pos) {
         if (builder.mayInteract != null) {
-            final ContextUtils.MayInteractContext context = new ContextUtils.MayInteractContext(p_146843_, p_146844_, this);
-            try {
-                Object obj = OverrideUtils.with(() -> super.mayInteract(p_146843_, p_146844_), () -> builder.mayInteract.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for mayInteract from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.mayInteract(p_146843_, p_146844_));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: mayInteract. Defaulting to " + super.mayInteract(p_146843_, p_146844_), e);
-            }
+            final ContextUtils.MayInteractContext context = new ContextUtils.MayInteractContext(level, pos, this);
+            Object obj = OverrideUtils.with(() -> super.mayInteract(level, pos), () -> builder.mayInteract.test(context));
+            if (obj instanceof Boolean b) return b;
         }
-        return super.mayInteract(p_146843_, p_146844_);
+        return super.mayInteract(level, pos);
     }
-
     @Override
-    public boolean canTrample(@NotNull BlockState state, @NotNull BlockPos pos, float fallDistance) {
+    public boolean canTrample(@NotNull ServerLevel level, @NotNull BlockState state, @NotNull BlockPos pos, double fallDistance) {
         if (builder.canTrample != null) {
-            final ContextUtils.CanTrampleContext context = new ContextUtils.CanTrampleContext(state, pos, fallDistance, this);
-            try {
-                Object obj = OverrideUtils.with(() -> super.canTrample(state, pos, fallDistance), () -> builder.canTrample.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj;
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTrample from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canTrample(state, pos, fallDistance));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: canTrample. Defaulting to " + super.canTrample(state, pos, fallDistance), e);
-            }
+            final ContextUtils.CanTrampleContext context = new ContextUtils.CanTrampleContext(level, state, pos, fallDistance, this);
+            Object obj = OverrideUtils.with(() -> super.canTrample(level, state, pos, fallDistance), () -> builder.canTrample.test(context));
+            if (obj instanceof Boolean b) return b;
         }
-        return super.canTrample(state, pos, fallDistance);
+        return super.canTrample(level, state, pos, fallDistance);
     }
 
     @Override
@@ -1671,14 +1494,14 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
     @Override
     protected SoundEvent getSwimSplashSound() {
         if (builder.setSwimSplashSound == null) return super.getSwimSplashSound();
-        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSplashSound));
+        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSplashSound));
     }
 
 
     @Override
     protected SoundEvent getSwimSound() {
         if (builder.setSwimSound == null) return super.getSwimSound();
-        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setSwimSound));
+        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSound));
 
     }
 
@@ -1686,7 +1509,7 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
     @Override
     protected SoundEvent getDeathSound() {
         if (builder.setDeathSound == null) return super.getDeathSound();
-        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setDeathSound));
+        return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setDeathSound));
     }
 
 
@@ -1694,30 +1517,21 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
     public @NotNull Fallsounds getFallSounds() {
         if (builder.fallSounds != null)
             return new Fallsounds(
-                    Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.smallFallSound)),
-                    Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.largeFallSound))
+                    Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.smallFallSound)),
+                    Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.largeFallSound))
             );
         return super.getFallSounds();
     }
 
-    @Override
-    public @NotNull SoundEvent getEatingSound(@NotNull ItemStack itemStack) {
-        if (builder.eatingSound != null)
-            return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.eatingSound));
-        return super.getEatingSound(itemStack);
-    }
-
 
     @Override
-    public boolean causeFallDamage(float distance, float damageMultiplier, @NotNull DamageSource damageSource) {
+    public boolean causeFallDamage(double distance, float damageMultiplier, @NotNull DamageSource damageSource) {
         if (builder.onLivingFall != null) {
-            final ContextUtils.EntityFallDamageContext context = new ContextUtils.EntityFallDamageContext(this, damageMultiplier, distance, damageSource);
-            EntityJSHelperClass.consumerCallback(builder.onLivingFall, context, "[EntityJS]: Error in " + entityName() + "builder for field: onLivingFall.");
-
+            final ContextUtils.EntityFallDamageContext context = new ContextUtils.EntityFallDamageContext(this, damageMultiplier, (float) distance, damageSource);
+            return OverrideUtils.resultBeforeFallback(() -> super.causeFallDamage(distance, damageMultiplier, damageSource), () -> EntityJSHelperClass.consumerCallback(builder.onLivingFall, context, "[EntityJS]: Error in onLivingFall."));
         }
         return super.causeFallDamage(distance, damageMultiplier, damageSource);
     }
-
 
     @Override
     public void setSprinting(boolean sprinting) {
@@ -1800,30 +1614,19 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         super.stopSleeping();
     }
 
-    @Override
-    public ItemStack eat(Level level, ItemStack itemStack, FoodProperties properties) {
-        if (builder.eat != null) {
-            final ContextUtils.FoodItemLevelContext context = new ContextUtils.FoodItemLevelContext(this, itemStack, level, properties);
-            EntityJSHelperClass.consumerCallback(builder.eat, context, "[EntityJS]: Error in " + entityName() + "builder for field: eat.");
-            return itemStack;
-        }
-        return super.eat(level, itemStack);
-    }
-
 
     @Override
     public void onClientRemoval() {
         LivingEntityOverrides.onClientRemoval(this, builder, super::onClientRemoval);
     }
-
     @Override
-    public void actuallyHurt(DamageSource pDamageSource, float pDamageAmount) {
+    protected void actuallyHurt(ServerLevel level, DamageSource damageSource, float damageAmount) {
         if (builder.onHurt != null) {
-            final ContextUtils.EntityDamageContext context = new ContextUtils.EntityDamageContext(pDamageSource, pDamageAmount, this);
-            EntityJSHelperClass.consumerCallback(builder.onHurt, context, "[EntityJS]: Error in " + entityName() + "builder for field: onHurt.");
-
+            final ContextUtils.EntityDamageContext context = new ContextUtils.EntityDamageContext(damageSource, damageAmount, this, level);
+            OverrideUtils.beforeFallback(() -> super.actuallyHurt(level, damageSource, damageAmount), () -> EntityJSHelperClass.consumerCallback(builder.onHurt, context, "[EntityJS]: Error in onHurt."));
+            return;
         }
-        super.actuallyHurt(pDamageSource, pDamageAmount);
+        super.actuallyHurt(level, damageSource, damageAmount);
     }
 
     @Override
@@ -1846,34 +1649,25 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
 
         }
     }
-
-
     @Override
-    public boolean isInvulnerableTo(DamageSource p_20122_) {
+    public boolean isInvulnerableTo(ServerLevel level, DamageSource damageSource) {
         if (builder.isInvulnerableTo != null) {
-            final ContextUtils.DamageContext context = new ContextUtils.DamageContext(this, p_20122_);
-            Object obj = OverrideUtils.with(() -> super.isInvulnerableTo(p_20122_), () -> builder.isInvulnerableTo.test(context));
-            if (obj instanceof Boolean) {
-                return (boolean) obj;
-            }
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for isInvulnerableTo from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.isInvulnerableTo(p_20122_));
+            final ContextUtils.DamageContext context = new ContextUtils.DamageContext(this, damageSource, level);
+            Object obj = OverrideUtils.with(() -> super.isInvulnerableTo(level, damageSource), () -> builder.isInvulnerableTo.test(context));
+            if (obj instanceof Boolean b) return b;
         }
-        return super.isInvulnerableTo(p_20122_);
+        return super.isInvulnerableTo(level, damageSource);
     }
-
 
     @Override
     public void onRemovedFromLevel() {
         LivingEntityOverrides.onRemovedFromLevel(this, builder, super::onRemovedFromLevel);
     }
-
-
-    @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        super.lerpTo(x, y, z, yaw, pitch, posRotationIncrements);
+        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
         if (builder.lerpTo != null) {
             final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
-            EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in " + entityName() + "builder for field: lerpTo.");
+            EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in lerpTo.");
         }
     }
 
@@ -1887,18 +1681,12 @@ public class ParrotEntityJS extends Parrot implements IAnimatableJS {
         }
         return super.shouldRenderAtSqrDistance(distance);
     }
-
     @Override
-    public boolean canBeCollidedWith() {
-        if (builder.canBeCollidedWith == null) {
-            return super.canBeCollidedWith();
-        }
-        Object obj = OverrideUtils.with(super::canBeCollidedWith, () -> builder.canBeCollidedWith.test(this));
-        if (obj instanceof Boolean) {
-            return (boolean) obj;
-        }
-        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canBeCollidedWith from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canBeCollidedWith());
-        return super.canBeCollidedWith();
+    public boolean canBeCollidedWith(@Nullable Entity other) {
+        if (builder.canBeCollidedWith == null) return super.canBeCollidedWith(other);
+        Object obj = OverrideUtils.with(() -> super.canBeCollidedWith(other), () -> builder.canBeCollidedWith.test(this));
+        if (obj instanceof Boolean b) return b;
+        return super.canBeCollidedWith(other);
     }
 
     @Override

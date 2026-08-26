@@ -4,6 +4,7 @@ import dev.latvian.mods.kubejs.registry.AdditionalObjectRegistry;
 import dev.latvian.mods.kubejs.script.ConsoleJS;
 import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.kubejs.typings.Param;
+import dev.latvian.mods.kubejs.util.Cast;
 import dev.latvian.mods.rhino.util.HideFromJS;
 import dev.latvian.mods.rhino.Wrapper;
 import net.liopyu.entityjs.item.SpawnEggItemBuilder;
@@ -12,15 +13,19 @@ import net.liopyu.entityjs.util.overrides.CallbackInvoker;
 import net.liopyu.entityjs.util.overrides.dynamic.DynamicOverrideEntityFactory;
 import net.liopyu.entityjs.util.overrides.dynamic.DynamicOverrideMethodCatalog;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.level.Level;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -33,6 +38,8 @@ import java.util.function.Function;
 
 public class CustomEntityBuilder extends CustomEntityJSBuilder {
 
+    private static final Map<Class<? extends LivingEntity>, EntityType<? extends LivingEntity>> VANILLA_LIVING_TYPES = findVanillaLivingTypes();
+
     private final Class<? extends Entity> entityClass;
     public transient SpawnEggItemBuilder eggItem;
     public transient boolean noEggItem = false;
@@ -44,7 +51,7 @@ public class CustomEntityBuilder extends CustomEntityJSBuilder {
     public transient Consumer<AttributeSupplier.Builder> attributes;
     private transient final Map<String, Function<ContextUtils.DynamicOverrideContext<Entity>, Object>> dynamicOverrides = new LinkedHashMap<>();
 
-    public CustomEntityBuilder(ResourceLocation i, Class<? extends Entity> entityClass) {
+    public CustomEntityBuilder(Identifier i, Class<? extends Entity> entityClass) {
         super(i);
         this.entityClass = EntityReflection.createEntityClass(entityClass);
         if (Mob.class.isAssignableFrom(entityClass)) {
@@ -346,7 +353,9 @@ public class CustomEntityBuilder extends CustomEntityJSBuilder {
 
     @Override
     public AttributeSupplier.Builder getAttributeBuilder() {
-        AttributeSupplier.Builder attributeBuilder = Mob.createMobAttributes()
+        AttributeSupplier.Builder attributeBuilder = inheritedAttributeBuilder();
+        if (attributeBuilder == null) {
+            attributeBuilder = Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH)
                 .add(Attributes.MOVEMENT_SPEED, 0.25D)
                 .add(Attributes.ATTACK_DAMAGE)
@@ -360,10 +369,47 @@ public class CustomEntityBuilder extends CustomEntityJSBuilder {
                 .add(Attributes.ATTACK_SPEED)
                 .add(Attributes.KNOCKBACK_RESISTANCE)
                 .add(Attributes.ARMOR);
+        }
         if (attributes != null) {
             attributes.accept(attributeBuilder);
         }
         return attributeBuilder;
+    }
+
+    private AttributeSupplier.Builder inheritedAttributeBuilder() {
+        if (!LivingEntity.class.isAssignableFrom(entityClass)) {
+            return null;
+        }
+        EntityType<? extends LivingEntity> vanillaType = VANILLA_LIVING_TYPES.get(entityClass);
+        if (vanillaType == null) {
+            return null;
+        }
+        AttributeSupplier supplier = DefaultAttributes.getSupplier(vanillaType);
+        return supplier == null ? null : new AttributeSupplier.Builder(supplier);
+    }
+
+    private static Map<Class<? extends LivingEntity>, EntityType<? extends LivingEntity>> findVanillaLivingTypes() {
+        Map<Class<? extends LivingEntity>, EntityType<? extends LivingEntity>> result = new LinkedHashMap<>();
+        for (Field field : EntityType.class.getFields()) {
+            if (!Modifier.isStatic(field.getModifiers()) || !EntityType.class.isAssignableFrom(field.getType())) {
+                continue;
+            }
+            Type genericType = field.getGenericType();
+            if (!(genericType instanceof ParameterizedType parameterizedType)
+                    || parameterizedType.getActualTypeArguments().length != 1
+                    || !(parameterizedType.getActualTypeArguments()[0] instanceof Class<?> entityClass)
+                    || !LivingEntity.class.isAssignableFrom(entityClass)) {
+                continue;
+            }
+            try {
+                Object value = field.get(null);
+                if (value instanceof EntityType<?> entityType) {
+                    result.putIfAbsent(entityClass.asSubclass(LivingEntity.class), Cast.to(entityType));
+                }
+            } catch (IllegalAccessException ignored) {
+            }
+        }
+        return Map.copyOf(result);
     }
 
 

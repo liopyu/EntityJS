@@ -1,10 +1,16 @@
 package net.liopyu.entityjs.client.living;
 
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import com.geckolib.constant.DataTickets;
+import com.geckolib.renderer.base.RenderPassInfo;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.client.living.model.*;
+import net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState;
+import net.liopyu.entityjs.client.renderstate.EntityJSRenderStateData;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
@@ -20,18 +26,20 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import software.bernie.geckolib.animatable.GeoItem;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import com.geckolib.animatable.GeoItem;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.renderer.GeoEntityRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
-import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
-import software.bernie.geckolib.renderer.layer.ItemArmorGeoLayer;
-import software.bernie.geckolib.util.RenderUtil;
+import com.geckolib.renderer.layer.builtin.BlockAndItemGeoLayer;
+import com.geckolib.renderer.layer.builtin.ItemArmorGeoLayer;
+import com.geckolib.util.RenderUtil;
 
 import javax.annotation.Nullable;
 
@@ -39,7 +47,7 @@ import javax.annotation.Nullable;
  * The default implementation of GeckoLib's {@link GeoEntityRenderer} which delegates to the entity
  * type builder and {@link EntityModelJS} where it makes sense
  */
-public class KubeJSEntityRenderer<T extends LivingEntity & IAnimatableJS> extends GeoEntityRenderer<T> {
+public class KubeJSEntityRenderer<T extends LivingEntity & IAnimatableJS> extends GeoEntityRenderer<T, EntityJSLivingEntityRenderState> {
 
     private final BaseLivingEntityBuilder<T> builder;
 
@@ -50,131 +58,24 @@ public class KubeJSEntityRenderer<T extends LivingEntity & IAnimatableJS> extend
         this.scaleWidth = getScaleWidth();
         for (GeoLayerJSBuilder<T> geoBuilder : builder.layerList) {
             GeoLayerJS<T> layerPart = geoBuilder.build(this, builder);
-            addRenderLayer(layerPart);
+            withRenderLayer(layerPart);
         }
         for (GeoLayerJSBuilder<T> geoBuilder : builder.glowingLayerList) {
             GlowingGeoLayerJS<T> layerPart = geoBuilder.buildGlowing(this, builder);
-            addRenderLayer(layerPart);
+            withRenderLayer(layerPart);
         }
         if (builder.itemArmorJSBuilder != null) {
-            var b = new ItemArmorJSBuilder<>(animatable);
-            builder.itemArmorJSBuilder.accept(b);
-            ItemArmorGeoLayer<T> armorLayer = new ItemArmorGeoLayer<>(this) {
-
-                @Override
-                protected <I extends Item & GeoItem> void renderVanillaArmorPiece(
-                        PoseStack poseStack, T animatable, GeoBone bone, EquipmentSlot slot,
-                        ItemStack armorStack, ModelPart modelPart,
-                        MultiBufferSource bufferSource, float partialTick,
-                        int packedLight, int packedOverlay) {
-
-                    if (b.vanillaArmorRenderConsumer != null) {
-                        ContextUtils.VanillaArmorRenderContext<T> context = new ContextUtils.VanillaArmorRenderContext<>(
-                                this, poseStack, animatable, bone, slot, armorStack,
-                                modelPart, bufferSource, partialTick, packedLight, packedOverlay);
-                        b.vanillaArmorRenderConsumer.accept(context);
-                    }
-
-                    super.renderVanillaArmorPiece(poseStack, animatable, bone, slot,
-                            armorStack, modelPart, bufferSource, partialTick, packedLight, packedOverlay);
-                }
-
-                @Override
-                public void renderForBone(PoseStack poseStack, T animatable, GeoBone bone, RenderType renderType,
-                                          MultiBufferSource bufferSource, VertexConsumer buffer,
-                                          float partialTick, int packedLight, int packedOverlay) {
-                    if (b.renderBone != null) {
-                        final ContextUtils.RenderBoneContext<T> context =
-                                new ContextUtils.RenderBoneContext<>(this, poseStack, animatable, bone, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
-                        EntityJSHelperClass.consumerCallback(b.renderBone, context,
-                                "[EntityJS]: Error in " + entityName() + " builder for field: renderBone.");
-                    }
-
-                    super.renderForBone(poseStack, animatable, bone, renderType, bufferSource, buffer, partialTick, packedLight, packedOverlay);
-                }
-
-                @Override
-                protected ModelPart getModelPartForBone(GeoBone bone, EquipmentSlot slot,
-                                                        ItemStack stack, T animatable,
-                                                        HumanoidModel<?> baseModel) {
-                    String boneName = bone.getName();
-
-                    return switch (slot) {
-                        case HEAD -> baseModel.head;
-                        case CHEST -> {
-                            if (boneName.contains("left_shoulder")) yield baseModel.leftArm;
-                            if (boneName.contains("right_shoulder")) yield baseModel.rightArm;
-                            yield baseModel.body;
-                        }
-                        case MAINHAND -> baseModel.rightArm;
-                        case OFFHAND -> baseModel.leftArm;
-                        case LEGS -> boneName.contains("left_leg") ? baseModel.leftLeg : baseModel.rightLeg;
-                        case FEET -> boneName.contains("left_foot") ? baseModel.leftLeg : baseModel.rightLeg;
-                        default -> baseModel.body;
-                    };
-                }
-
-                @Override
-                protected ItemStack getArmorItemForBone(GeoBone bone, T animatable) {
-                    try {
-                        if (!b.armorBoneToSlotMap.isEmpty()) {
-                            EquipmentSlot slot = b.armorBoneToSlotMap.get(bone.getName());
-                            if (slot != null) {
-                                switch (slot) {
-                                    case MAINHAND -> {
-                                        return animatable.getMainHandItem();
-                                    }
-                                    case OFFHAND -> {
-                                        return animatable.getOffhandItem();
-                                    }
-                                    case HEAD, CHEST, LEGS, FEET -> {
-                                        return animatable.getItemBySlot(slot);
-                                    }
-                                }
-                            }
-                        }
-                    } catch (RuntimeException e) {
-                        EntityJSHelperClass.logErrorMessageOnceCatchable("[Entityjs]: ", e);
-                    }
-
-                    return super.getArmorItemForBone(bone, animatable);
-                }
-
-
-            };
-            this.addRenderLayer(armorLayer);
+            var armorBuilder = new ItemArmorJSBuilder<T>(null);
+            builder.itemArmorJSBuilder.accept(armorBuilder);
+            withRenderLayer(new EntityJSItemArmorGeoLayer<>(this, renderManager, armorBuilder, entityName()));
         }
-
-
         if (builder.addRenderItemLayer != null && builder.itemModelJSBuilder != null) {
-            this.addRenderLayer(new BlockAndItemGeoLayer<>(this,
-                    (bone, entity) -> {
-                        var boneName = builder.addRenderItemLayer.apply(entity);
-                        if (boneName != null && boneName.equals(bone.getName())) {
-                            return entity.getMainHandItem();
-                        }
-                        return null;
-                    },
-                    (bone, entity) -> null
-            ) {
-                @Override
-                protected void renderStackForBone(PoseStack poseStack, GeoBone bone, ItemStack stack, T animatable,
-                                                  MultiBufferSource bufferSource, float partialTick,
-                                                  int packedLight, int packedOverlay) {
-                    if (builder.itemModelJSBuilder.renderItem != null) {
-                        final ContextUtils.ItemBoneRenderContext<T> context =
-                                new ContextUtils.ItemBoneRenderContext<>(this, poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
-                        EntityJSHelperClass.consumerCallback(builder.itemModelJSBuilder.renderItem, context,
-                                "[EntityJS]: Error in " + entityName() + " builder for field: renderItem.");
-                    }
-                    super.renderStackForBone(poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
-                }
-            });
+            withRenderLayer(new EntityJSBlockAndItemGeoLayer<>(renderManager, this, builder));
         }
     }
 
     public String entityName() {
-        return this.animatable.getType().toString();
+        return builder.get().toString();
     }
 
     public float getScaleHeight() {
@@ -186,93 +87,90 @@ public class KubeJSEntityRenderer<T extends LivingEntity & IAnimatableJS> extend
     }
 
     @Override
-    public void scaleModelForRender(float widthScale, float heightScale, PoseStack poseStack, T animatable, BakedGeoModel model, boolean isReRender, float partialTick, int packedLight, int packedOverlay) {
-        if (builder.scaleModelForRender != null && this.animatable != null) {
-            final ContextUtils.ScaleModelRenderContext context = new ContextUtils.ScaleModelRenderContext(this, widthScale, heightScale, poseStack, animatable, model, isReRender, partialTick, packedLight, packedOverlay);
+    public EntityJSLivingEntityRenderState createRenderState(T animatable, Void relatedObject) {
+        return new EntityJSLivingEntityRenderState();
+    }
+
+    @Override
+    public void captureDefaultRenderState(T animatable, Void relatedObject, EntityJSLivingEntityRenderState renderState, float partialTick) {
+        super.captureDefaultRenderState(animatable, relatedObject, renderState, partialTick);
+        long instanceId = getInstanceId(animatable, relatedObject);
+        renderState.addGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID, instanceId);
+        renderState.addGeckolibData(DataTickets.ANIMATABLE_MANAGER, animatable.getAnimatableInstanceCache().getManagerForId(instanceId));
+    }
+
+    @Override
+    public void addRenderData(T animatable, Void relatedObject, EntityJSLivingEntityRenderState renderState, float partialTick) {
+        super.addRenderData(animatable, relatedObject, renderState, partialTick);
+        renderState.addGeckolibData(EntityJSRenderStateData.ENTITY, animatable);
+    }
+
+    @Nullable
+    private T getRenderedEntity(EntityJSLivingEntityRenderState renderState) {
+        return (T) renderState.getGeckolibData(EntityJSRenderStateData.ENTITY);
+    }
+
+    @Override
+    public void scaleModelForRender(RenderPassInfo<EntityJSLivingEntityRenderState> renderPass, float widthScale, float heightScale) {
+        T animatable = getRenderedEntity(renderPass.renderState());
+        if (builder.scaleModelForRender != null && animatable != null) {
+            final ContextUtils.ScaleModelRenderContext context = new ContextUtils.ScaleModelRenderContext(this, widthScale, heightScale, renderPass.poseStack(), animatable, renderPass.model(), false, renderPass.renderState().getPartialTick(), renderPass.packedLight(), renderPass.packedOverlay());
             EntityJSHelperClass.consumerCallback(builder.scaleModelForRender, context, "[EntityJS]: Error in " + entityName() + "builder for field: scaleModelForRender.");
-            super.scaleModelForRender(widthScale, heightScale, poseStack, animatable, model, isReRender, partialTick, packedLight, packedOverlay);
-        } else
-            super.scaleModelForRender(widthScale, heightScale, poseStack, animatable, model, isReRender, partialTick, packedLight, packedOverlay);
+        }
+        super.scaleModelForRender(renderPass, widthScale, heightScale);
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        return (ResourceLocation) builder.textureResource.apply(entity);
+    public Identifier getTextureLocation(EntityJSLivingEntityRenderState renderState) {
+        return (Identifier) builder.textureResource.apply(getRenderedEntity(renderState));
     }
 
     @Override
-    public RenderType getRenderType(T animatable, ResourceLocation texture, @Nullable MultiBufferSource bufferSource, float partialTick) {
+    public RenderType getRenderType(EntityJSLivingEntityRenderState renderState, Identifier texture) {
+        T animatable = getRenderedEntity(renderState);
+        RenderType defaultRenderType = switch (builder.renderType) {
+            case SOLID -> RenderTypes.entitySolid(texture);
+            case CUTOUT -> RenderTypes.entityCutout(texture);
+            case TRANSLUCENT -> RenderTypes.entityTranslucent(texture);
+        };
         try {
-            if (builder.renderTypeFunction != null) {
-                return EntityJSHelperClass.convertToRenderType(builder.renderTypeFunction.apply(animatable), defaultRenderType(animatable, texture));
+            if (builder.renderTypeFunction != null && animatable != null) {
+                return EntityJSHelperClass.convertToRenderType(builder.renderTypeFunction.apply(animatable), defaultRenderType);
             }
         } catch (Exception e) {
             EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Error in " + entityName() + "builder for field: renderTypeFunction.", e);
         }
-        return defaultRenderType(animatable, texture);
-    }
-
-    private RenderType defaultRenderType(T animatable, ResourceLocation texture) {
-        return switch (animatable.getBuilder().renderType) {
-            case SOLID -> RenderType.entitySolid(texture);
-            case CUTOUT -> RenderType.entityCutout(texture);
-            case TRANSLUCENT -> RenderType.entityTranslucent(texture);
-
-        };
+        return defaultRenderType;
     }
 
     @Override
-    public void renderFinal(PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, @org.jetbrains.annotations.Nullable VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay, int colour) {
-        if (builder.renderFinal != null && this.animatable != null) {
-            final ContextUtils.FinalRenderContext<T> context = new ContextUtils.FinalRenderContext<>(this, poseStack, animatable, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, colour);
+    public void postRenderPass(RenderPassInfo<EntityJSLivingEntityRenderState> renderPass, SubmitNodeCollector submitNodeCollector) {
+        T animatable = getRenderedEntity(renderPass.renderState());
+        if (builder.renderFinal != null && animatable != null) {
+            final ContextUtils.FinalRenderContext<T> context = new ContextUtils.FinalRenderContext<>(this, renderPass.poseStack(), animatable, renderPass.model(), renderPass.renderState(), submitNodeCollector, renderPass.cameraState(), renderPass.renderState().getPartialTick(), renderPass.packedLight(), renderPass.packedOverlay(), renderPass.renderColor());
             EntityJSHelperClass.consumerCallback(builder.renderFinal, context, "[EntityJS]: Error in " + entityName() + "builder for field: renderFinal.");
-            super.renderFinal(poseStack, animatable, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, colour);
         }
-        super.renderFinal(poseStack, animatable, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, colour);
+        super.postRenderPass(renderPass, submitNodeCollector);
     }
 
     @Override
-    public void render(T animatable, float entityYaw, float partialTick,
-                       PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-
-        if (builder.render != null && this.animatable != null) {
-            final ContextUtils.RenderContext<T> context = new ContextUtils.RenderContext<>(this, animatable, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+    public void submit(EntityJSLivingEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState) {
+        T animatable = getRenderedEntity(renderState);
+        if (builder.render != null && animatable != null) {
+            float entityYaw = renderState.getOrDefaultGeckolibData(DataTickets.ENTITY_YAW, 0.0F);
+            final ContextUtils.RenderContext<T> context = new ContextUtils.RenderContext<>(this, animatable, entityYaw, renderState.getPartialTick(), poseStack, renderState, submitNodeCollector, cameraRenderState, renderState.getPackedLight());
             EntityJSHelperClass.consumerCallback(builder.render, context, "[EntityJS]: Error in " + entityName() + "builder for field: render.");
-            super.render(animatable, entityYaw, partialTick, poseStack, bufferSource, packedLight);
-        } else {
-            super.render(animatable, entityYaw, partialTick, poseStack, bufferSource, packedLight);
         }
+        super.submit(renderState, poseStack, submitNodeCollector, cameraRenderState);
     }
 
     @Override
-    protected void applyRotations(T animatable, PoseStack poseStack, float ageInTicks, float rotationYaw, float partialTick, float nativeScale) {
-        if (isShaking(animatable))
-            rotationYaw += (float) (Math.cos(animatable.tickCount * 3.25d) * Math.PI * 0.4d);
-
-        if (!animatable.hasPose(Pose.SLEEPING))
-            poseStack.mulPose(Axis.YP.rotationDegrees(180f - rotationYaw));
-
-        if (animatable instanceof LivingEntity livingEntity) {
-            if (livingEntity.deathTime > 0 && builder.defaultDeathPose) {
-                float deathRotation = (livingEntity.deathTime + partialTick - 1f) / 20f * 1.6f;
-
-                poseStack.mulPose(Axis.ZP.rotationDegrees(Math.min(Mth.sqrt(deathRotation), 1) * getDeathMaxRotation(animatable)));
-            } else if (livingEntity.isAutoSpinAttack()) {
-                poseStack.mulPose(Axis.XP.rotationDegrees(-90f - livingEntity.getXRot()));
-                poseStack.mulPose(Axis.YP.rotationDegrees((livingEntity.tickCount + partialTick) * -75f));
-            } else if (animatable.hasPose(Pose.SLEEPING)) {
-                Direction bedOrientation = livingEntity.getBedOrientation();
-
-                poseStack.mulPose(Axis.YP.rotationDegrees(bedOrientation != null ? RenderUtil.getDirectionAngle(bedOrientation) : rotationYaw));
-                poseStack.mulPose(Axis.ZP.rotationDegrees(getDeathMaxRotation(animatable)));
-                poseStack.mulPose(Axis.YP.rotationDegrees(270f));
-            } else if (LivingEntityRenderer.isEntityUpsideDown(livingEntity)) {
-                poseStack.translate(0, (animatable.getBbHeight() + 0.1f) / nativeScale, 0);
-                poseStack.mulPose(Axis.ZP.rotationDegrees(180f));
-            }
-        }
+    protected void applyRotations(RenderPassInfo<EntityJSLivingEntityRenderState> renderPass, PoseStack poseStack, float nativeScale) {
+        super.applyRotations(renderPass, poseStack, nativeScale);
+        T animatable = getRenderedEntity(renderPass.renderState());
         if (builder.applyRotations != null) {
-            ContextUtils.ApplyRotationsContext<T> context = new ContextUtils.ApplyRotationsContext<>(this, animatable, poseStack, ageInTicks, rotationYaw, partialTick);
+            float rotationYaw = renderPass.renderState().getOrDefaultGeckolibData(DataTickets.ENTITY_YAW, 0.0F);
+            ContextUtils.ApplyRotationsContext<T> context = new ContextUtils.ApplyRotationsContext<>(this, animatable, poseStack, renderPass.renderState().ageInTicks, rotationYaw, renderPass.renderState().getPartialTick());
             EntityJSHelperClass.consumerCallback(builder.applyRotations, context, "[EntityJS]: Error in " + entityName() + " builder for field: applyRotations.");
         }
     }

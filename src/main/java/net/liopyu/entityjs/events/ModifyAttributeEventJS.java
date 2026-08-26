@@ -8,7 +8,7 @@ import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.CallbackInvoker;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -73,8 +73,8 @@ public class ModifyAttributeEventJS implements KubeEvent {
         })
         public void add(Object attribute, double defaultValue) {
             if (attribute instanceof String string) {
-                ResourceLocation stringLocation = ResourceLocation.parse(string.toLowerCase());
-                Attribute att = BuiltInRegistries.ATTRIBUTE.get(stringLocation);
+                Identifier stringLocation = Identifier.parse(string.toLowerCase());
+                Attribute att = BuiltInRegistries.ATTRIBUTE.getValue(stringLocation);
                 if (att != null) {
                     event.add(type, BuiltInRegistries.ATTRIBUTE.wrapAsHolder(att), defaultValue);
                 } else {

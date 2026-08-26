@@ -9,10 +9,10 @@ import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileAnimatableJSBui
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityJSBuilder;
 import net.liopyu.entityjs.entities.nonliving.entityjs.ProjectileAnimatableJS;
 import net.liopyu.entityjs.entities.nonliving.entityjs.ProjectileEntityJS;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +28,7 @@ public class ProjectileItemBuilder extends ItemBuilder {
     public transient float projectileInaccuracy;
 
 
-    public ProjectileItemBuilder(ResourceLocation i, BuilderBase<?> parent) {
+    public ProjectileItemBuilder(Identifier i, BuilderBase<?> parent) {
         super(i);
         this.parent = parent;
         canThrow = true;
@@ -42,15 +42,16 @@ public class ProjectileItemBuilder extends ItemBuilder {
     public Item createObject() {
         return new ProjectileItemJS(createItemProperties(), parent) {
             @Override
-            public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pUsedHand) {
-                if (use != null) {
-                    if (use.use(pLevel, pPlayer, pUsedHand)) {
+            public InteractionResult use(Level pLevel, Player pPlayer, InteractionHand pUsedHand) {
+
+                if (behavior.use != null) {
+                    if (behavior.use.use(pLevel, pPlayer, pUsedHand)) {
                         ItemUtils.startUsingInstantly(pLevel, pPlayer, pUsedHand);
                     }
                 }
                 if (canThrow) {
                     ItemStack $$3 = pPlayer.getItemInHand(pUsedHand);
-                    if (!pLevel.isClientSide) {
+                    if (!pLevel.isClientSide()) {
                         float pZ = projectileZ;
                         float pVelocity = projectileVelocity;
                         float pInaccuracy = projectileInaccuracy;
@@ -74,7 +75,7 @@ public class ProjectileItemBuilder extends ItemBuilder {
                     if (!pPlayer.getAbilities().instabuild) {
                         $$3.shrink(1);
                     }
-                    return InteractionResultHolder.sidedSuccess($$3, pLevel.isClientSide());
+                    return pLevel.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
                 }
                 return super.use(pLevel, pPlayer, pUsedHand);
             }

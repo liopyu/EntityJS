@@ -1,7 +1,6 @@
 package net.liopyu.entityjs.util;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.rhino.BaseFunction;
 import dev.latvian.mods.rhino.Context;
@@ -20,17 +19,17 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.ItemInHandRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.block.BlockModelResolver;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.InteractionHand;
@@ -41,7 +40,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
@@ -54,17 +53,38 @@ import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.Team;
 import net.neoforged.neoforge.entity.PartEntity;
-import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.cache.object.GeoBone;
-import software.bernie.geckolib.renderer.GeoEntityRenderer;
-import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
-import software.bernie.geckolib.renderer.layer.ItemArmorGeoLayer;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.renderer.GeoEntityRenderer;
+import com.geckolib.renderer.layer.builtin.BlockAndItemGeoLayer;
+import com.geckolib.renderer.layer.builtin.ItemArmorGeoLayer;
 
 import java.util.Collections;
 import java.util.Map;
 
 public class ContextUtils {
+    public static class AttackBoundingBoxContext {
+        public final Entity entity;
+        public final double horizontalExpansion;
+
+        public AttackBoundingBoxContext(Entity entity, double horizontalExpansion) {
+            this.entity = entity;
+            this.horizontalExpansion = horizontalExpansion;
+        }
+    }
+
+    public static class TeamEntityContext implements EntityJSCallbackControlContext {
+        public final LivingEntity entity;
+        public final Team team;
+
+        public TeamEntityContext(LivingEntity entity, Team team) {
+            this.entity = entity;
+            this.team = team;
+        }
+    }
+
     public interface EntityJSCallbackControlContext {
         default Object superCall() {
             return EntityJSUtils.superCall();
@@ -268,21 +288,24 @@ public class ContextUtils {
     }
 
     public static class VanillaArmorRenderContext<T extends LivingEntity & IAnimatableJS> {
-        public final ItemArmorGeoLayer<T> renderer;
+        public final ItemArmorGeoLayer<T, Void, net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState> renderer;
         public final PoseStack poseStack;
         public final T entity;
         public final GeoBone bone;
         public final EquipmentSlot slot;
         public final ItemStack armorStack;
         public final ModelPart modelPart;
-        public final MultiBufferSource bufferSource;
+        public final EntityRenderState renderState;
+        public final SubmitNodeCollector submitNodeCollector;
+        public final CameraRenderState cameraRenderState;
         public final float partialTick;
         public final int packedLight;
         public final int packedOverlay;
 
-        public VanillaArmorRenderContext(ItemArmorGeoLayer<T> renderer, PoseStack poseStack, T animatable, GeoBone bone,
+        public VanillaArmorRenderContext(ItemArmorGeoLayer<T, Void, net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState> renderer, PoseStack poseStack, T animatable, GeoBone bone,
                                          EquipmentSlot slot, ItemStack armorStack, ModelPart modelPart,
-                                         MultiBufferSource bufferSource, float partialTick, int packedLight, int packedOverlay) {
+                                         EntityRenderState renderState, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState,
+                                         float partialTick, int packedLight, int packedOverlay) {
             this.renderer = renderer;
             this.poseStack = poseStack;
             this.entity = animatable;
@@ -290,7 +313,9 @@ public class ContextUtils {
             this.slot = slot;
             this.armorStack = armorStack;
             this.modelPart = modelPart;
-            this.bufferSource = bufferSource;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
+            this.cameraRenderState = cameraRenderState;
             this.partialTick = partialTick;
             this.packedLight = packedLight;
             this.packedOverlay = packedOverlay;
@@ -298,24 +323,24 @@ public class ContextUtils {
     }
 
     public static class RenderBoneContext<T extends LivingEntity & IAnimatableJS> {
-        public final ItemArmorGeoLayer<T> renderer;
+        public final ItemArmorGeoLayer<T, Void, net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState> renderer;
         public final PoseStack poseStack;
         public final T entity;
         public final GeoBone bone;
-        public final RenderType renderType;
-        public final MultiBufferSource bufferSource;
-        public final VertexConsumer buffer;
+        public final EntityRenderState renderState;
+        public final SubmitNodeCollector submitNodeCollector;
+        public final CameraRenderState cameraRenderState;
         public final float partialTick;
         public final int packedLight;
         public final int packedOverlay;
 
-        public RenderBoneContext(ItemArmorGeoLayer<T> renderer,
+        public RenderBoneContext(ItemArmorGeoLayer<T, Void, net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState> renderer,
                                  PoseStack poseStack,
                                  T entity,
                                  GeoBone bone,
-                                 RenderType renderType,
-                                 MultiBufferSource bufferSource,
-                                 VertexConsumer buffer,
+                                 EntityRenderState renderState,
+                                 SubmitNodeCollector submitNodeCollector,
+                                 CameraRenderState cameraRenderState,
                                  float partialTick,
                                  int packedLight,
                                  int packedOverlay) {
@@ -323,9 +348,9 @@ public class ContextUtils {
             this.poseStack = poseStack;
             this.entity = entity;
             this.bone = bone;
-            this.renderType = renderType;
-            this.bufferSource = bufferSource;
-            this.buffer = buffer;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
+            this.cameraRenderState = cameraRenderState;
             this.partialTick = partialTick;
             this.packedLight = packedLight;
             this.packedOverlay = packedOverlay;
@@ -333,25 +358,27 @@ public class ContextUtils {
     }
 
     public static class ItemBoneRenderContext<T extends LivingEntity & IAnimatableJS> {
-        public final BlockAndItemGeoLayer<T> layer;
+        public final BlockAndItemGeoLayer<T, Void, net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState> layer;
         public final PoseStack poseStack;
         public final GeoBone bone;
         public final ItemStack item;
         public final T entity;
-        public final MultiBufferSource bufferSource;
+        public final EntityRenderState renderState;
+        public final SubmitNodeCollector submitNodeCollector;
         public final float partialTick;
         public final int packedLight;
         public final int packedOverlay;
 
-        public ItemBoneRenderContext(BlockAndItemGeoLayer<T> layer, PoseStack poseStack, GeoBone bone, ItemStack stack, T animatable,
-                                     MultiBufferSource bufferSource, float partialTick,
-                                     int packedLight, int packedOverlay) {
+        public ItemBoneRenderContext(BlockAndItemGeoLayer<T, Void, net.liopyu.entityjs.client.renderstate.EntityJSLivingEntityRenderState> layer, PoseStack poseStack, GeoBone bone, ItemStack stack, T animatable,
+                                     EntityRenderState renderState, SubmitNodeCollector submitNodeCollector,
+                                     float partialTick, int packedLight, int packedOverlay) {
             this.layer = layer;
             this.poseStack = poseStack;
             this.bone = bone;
             this.item = stack;
             this.entity = animatable;
-            this.bufferSource = bufferSource;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
             this.partialTick = partialTick;
             this.packedLight = packedLight;
             this.packedOverlay = packedOverlay;
@@ -390,24 +417,28 @@ public class ContextUtils {
     }
 
     public static class FinalRenderContext<T extends LivingEntity & IAnimatableJS> {
-        public final GeoEntityRenderer<T> renderer;
+        public final GeoEntityRenderer<T, ?> renderer;
         public final PoseStack poseStack;
         public final T entity;
         public final BakedGeoModel model;
-        public final MultiBufferSource bufferSource;
-        public final VertexConsumer buffer;
+        public final EntityRenderState renderState;
+        public final SubmitNodeCollector submitNodeCollector;
+        public final CameraRenderState cameraRenderState;
         public final float partialTick;
         public final int packedLight;
         public final int packedOverlay;
         public final float colour;
 
-        public FinalRenderContext(GeoEntityRenderer<T> renderer, PoseStack poseStack, T animatable, BakedGeoModel model, MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay, float colour) {
+        public FinalRenderContext(GeoEntityRenderer<T, ?> renderer, PoseStack poseStack, T animatable, BakedGeoModel model,
+                                  EntityRenderState renderState, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState,
+                                  float partialTick, int packedLight, int packedOverlay, float colour) {
             this.renderer = renderer;
             this.poseStack = poseStack;
             this.entity = animatable;
             this.model = model;
-            this.bufferSource = bufferSource;
-            this.buffer = buffer;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
+            this.cameraRenderState = cameraRenderState;
             this.partialTick = partialTick;
             this.packedLight = packedLight;
             this.packedOverlay = packedOverlay;
@@ -428,19 +459,28 @@ public class ContextUtils {
         @Info("The pose stack for transformations")
         public final PoseStack poseStack;
 
-        @Info("The buffer source for rendering")
-        public final MultiBufferSource bufferSource;
+        @Info("The captured entity render state")
+        public final EntityRenderState renderState;
+
+        @Info("The collector used to submit render nodes")
+        public final SubmitNodeCollector submitNodeCollector;
+
+        @Info("The captured camera render state")
+        public final CameraRenderState cameraRenderState;
 
         @Info("The packed light information")
         public final int packedLight;
 
         public RenderContextCustom(T entity, float entityYaw, float partialTick,
-                                   PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+                                   PoseStack poseStack, EntityRenderState renderState, SubmitNodeCollector submitNodeCollector,
+                                   CameraRenderState cameraRenderState, int packedLight) {
             this.entity = entity;
             this.entityYaw = entityYaw;
             this.partialTick = partialTick;
             this.poseStack = poseStack;
-            this.bufferSource = bufferSource;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
+            this.cameraRenderState = cameraRenderState;
             this.packedLight = packedLight;
         }
     }
@@ -521,14 +561,27 @@ public class ContextUtils {
         @Info("The entity")
         public final Entity entity;
         @Info("The entity's renderer")
-        public final EntityRenderer<?> renderer;
+        public final EntityRenderer<?, ?> renderer;
         @Info("The entity's model")
         public final EntityModel<?> model;
+        @Info("The entity render state, when available")
+        public final EntityRenderState renderState;
+        @Info("The renderer's default texture location for this render pass, when available")
+        public final Identifier textureLocation;
+        @Info("The renderer's default render type for this render pass, when available")
+        public final RenderType renderType;
 
-        public RendererModelContext(Entity entity, EntityRenderer<?> renderer, EntityModel<?> model) {
+        public RendererModelContext(Entity entity, EntityRenderer<?, ?> renderer, EntityModel<?> model) {
+            this(entity, renderer, model, null, null, null);
+        }
+
+        public RendererModelContext(Entity entity, EntityRenderer<?, ?> renderer, EntityModel<?> model, EntityRenderState renderState, Identifier textureLocation, RenderType renderType) {
             this.entity = entity;
             this.renderer = renderer;
             this.model = model;
+            this.renderState = renderState;
+            this.textureLocation = textureLocation;
+            this.renderType = renderType;
         }
     }
 
@@ -550,7 +603,7 @@ public class ContextUtils {
         @Info("The custom entity builder")
         public final CustomEntityBuilder builder;
         @Info("The entity type id")
-        public final ResourceLocation id;
+        public final Identifier id;
 
         public EntityModelFactoryContext(Object rendererContext, CustomEntityBuilder builder) {
             this.rendererContext = rendererContext;
@@ -569,18 +622,18 @@ public class ContextUtils {
         }
 
         @Info("Returns Minecraft's item renderer")
-        public ItemRenderer getItemRenderer() {
-            return rendererContext().getItemRenderer();
+        public ItemModelResolver getItemRenderer() {
+            return rendererContext().getItemModelResolver();
         }
 
         @Info("Returns Minecraft's block render dispatcher")
-        public BlockRenderDispatcher getBlockRenderDispatcher() {
-            return rendererContext().getBlockRenderDispatcher();
+        public BlockModelResolver getBlockRenderDispatcher() {
+            return rendererContext().getBlockModelResolver();
         }
 
         @Info("Returns Minecraft's item-in-hand renderer")
-        public ItemInHandRenderer getItemInHandRenderer() {
-            return rendererContext().getItemInHandRenderer();
+        public ItemModelResolver getItemInHandRenderer() {
+            return rendererContext().getItemModelResolver();
         }
 
         @Info("Returns Minecraft's resource manager")
@@ -589,8 +642,8 @@ public class ContextUtils {
         }
 
         @Info("Returns Minecraft's model manager")
-        public ModelManager getModelManager() {
-            return rendererContext().getModelManager();
+        public EntityModelSet getModelManager() {
+            return rendererContext().getModelSet();
         }
 
         @Info("Returns Minecraft's entity render dispatcher")
@@ -614,7 +667,7 @@ public class ContextUtils {
         @Info("The custom entity builder")
         public final CustomEntityBuilder builder;
         @Info("The entity type id")
-        public final ResourceLocation id;
+        public final Identifier id;
 
         public EntityRendererFactoryContext(Object rendererContext, CustomEntityBuilder builder) {
             this.rendererContext = rendererContext;
@@ -633,18 +686,18 @@ public class ContextUtils {
         }
 
         @Info("Returns Minecraft's item renderer")
-        public ItemRenderer getItemRenderer() {
-            return rendererContext().getItemRenderer();
+        public ItemModelResolver getItemRenderer() {
+            return rendererContext().getItemModelResolver();
         }
 
         @Info("Returns Minecraft's block render dispatcher")
-        public BlockRenderDispatcher getBlockRenderDispatcher() {
-            return rendererContext().getBlockRenderDispatcher();
+        public BlockModelResolver getBlockRenderDispatcher() {
+            return rendererContext().getBlockModelResolver();
         }
 
         @Info("Returns Minecraft's item-in-hand renderer")
-        public ItemInHandRenderer getItemInHandRenderer() {
-            return rendererContext().getItemInHandRenderer();
+        public ItemModelResolver getItemInHandRenderer() {
+            return rendererContext().getItemModelResolver();
         }
 
         @Info("Returns Minecraft's resource manager")
@@ -653,8 +706,8 @@ public class ContextUtils {
         }
 
         @Info("Returns Minecraft's model manager")
-        public ModelManager getModelManager() {
-            return rendererContext().getModelManager();
+        public EntityModelSet getModelManager() {
+            return rendererContext().getModelSet();
         }
 
         @Info("Returns Minecraft's entity render dispatcher")
@@ -713,11 +766,14 @@ public class ContextUtils {
         @Info("The render type")
         public final RenderType renderType;
 
-        @Info("The buffer source")
-        public final MultiBufferSource bufferSource;
+        @Info("The captured entity render state")
+        public final EntityRenderState renderState;
 
-        @Info("The vertex consumer buffer")
-        public final VertexConsumer buffer;
+        @Info("The collector used to submit render nodes")
+        public final SubmitNodeCollector submitNodeCollector;
+
+        @Info("The captured camera render state")
+        public final CameraRenderState cameraRenderState;
 
         @Info("The partial tick")
         public final float partialTick;
@@ -729,14 +785,16 @@ public class ContextUtils {
         public final int packedOverlay;
 
         public PreRenderContext(PoseStack poseStack, T entity, BakedGeoModel bakedModel, RenderType renderType,
-                                MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick,
+                                EntityRenderState renderState, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState,
+                                float partialTick,
                                 int packedLight, int packedOverlay) {
             this.poseStack = poseStack;
             this.entity = entity;
             this.bakedModel = bakedModel;
             this.renderType = renderType;
-            this.bufferSource = bufferSource;
-            this.buffer = buffer;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
+            this.cameraRenderState = cameraRenderState;
             this.partialTick = partialTick;
             this.packedLight = packedLight;
             this.packedOverlay = packedOverlay;
@@ -958,12 +1016,20 @@ public class ContextUtils {
         @Info("The living entity that is the target of the damage")
         public final LivingEntity entity;
 
+        @Info("The server level where the damage is being checked, when available")
+        public final ServerLevel level;
+
         @Info("The source of the damage")
         public final DamageSource damageSource;
 
         public DamageContext(LivingEntity entity, DamageSource damageSource) {
+            this(entity, damageSource, null);
+        }
+
+        public DamageContext(LivingEntity entity, DamageSource damageSource, ServerLevel level) {
             this.entity = entity;
             this.damageSource = damageSource;
+            this.level = level;
         }
     }
 
@@ -1038,10 +1104,18 @@ public class ContextUtils {
         @Info("The living entity receiving the damage")
         public final LivingEntity entity;
 
+        @Info("The server level where the damage was applied, when available")
+        public final ServerLevel level;
+
         public EntityDamageContext(DamageSource damageSource, float damageAmount, LivingEntity entity) {
+            this(damageSource, damageAmount, entity, null);
+        }
+
+        public EntityDamageContext(DamageSource damageSource, float damageAmount, LivingEntity entity, ServerLevel level) {
             this.damageSource = damageSource;
             this.damageAmount = damageAmount;
             this.entity = entity;
+            this.level = level;
         }
     }
 
@@ -1065,6 +1139,9 @@ public class ContextUtils {
 
 
     public static class CanTrampleContext {
+        @Info("The server level where trampling is being checked")
+        public final ServerLevel level;
+
         @Info("The block state at the position")
         public final BlockState state;
 
@@ -1072,12 +1149,17 @@ public class ContextUtils {
         public final BlockPos pos;
 
         @Info("The distance fallen before trampling (if applicable)")
-        public final float fallDistance;
+        public final double fallDistance;
 
         @Info("The living entity attempting to trample the block")
         public final LivingEntity entity;
 
         public CanTrampleContext(BlockState state, BlockPos pos, float fallDistance, LivingEntity entity) {
+            this(null, state, pos, fallDistance, entity);
+        }
+
+        public CanTrampleContext(ServerLevel level, BlockState state, BlockPos pos, double fallDistance, LivingEntity entity) {
+            this.level = level;
             this.state = state;
             this.pos = pos;
             this.fallDistance = fallDistance;
@@ -1176,6 +1258,23 @@ public class ContextUtils {
         }
     }
 
+    public static class EntityEntityServerLevelContext implements EntityJSCallbackControlContext {
+        @Info("The server level of the entity")
+        public final ServerLevel level;
+
+        @Info("The living entity")
+        public final LivingEntity entity;
+
+        @Info("The target entity")
+        public final Entity target;
+
+        public EntityEntityServerLevelContext(ServerLevel level, LivingEntity entity, Entity target) {
+            this.level = level;
+            this.entity = entity;
+            this.target = target;
+        }
+    }
+
     public static class ThunderHitContext {
         @Info("The server level where the lightning strike occurred")
         public final ServerLevel level;
@@ -1224,7 +1323,7 @@ public class ContextUtils {
 
     public static class CalculateFallDamageContext implements EntityJSCallbackControlContext {
         @Info("The height from which the entity is falling")
-        public final float fallHeight;
+        public final double fallHeight;
 
         @Info("The multiplier applied to calculate fall damage")
         public final float damageMultiplier;
@@ -1232,7 +1331,7 @@ public class ContextUtils {
         @Info("The living entity experiencing fall damage calculation")
         public final LivingEntity entity;
 
-        public CalculateFallDamageContext(float fallHeight, float damageMultiplier, LivingEntity entity) {
+        public CalculateFallDamageContext(double fallHeight, float damageMultiplier, LivingEntity entity) {
             this.fallHeight = fallHeight;
             this.damageMultiplier = damageMultiplier;
             this.entity = entity;
@@ -1315,7 +1414,7 @@ public class ContextUtils {
         public final LivingEntity entity;
 
         @Info("The distance fallen by the living entity")
-        public final float distance;
+        public final double distance;
 
         @Info("The multiplier applied to calculate fall damage")
         public final float damageMultiplier;
@@ -1396,12 +1495,12 @@ public class ContextUtils {
 
     public static class EntityProjectileWeaponContext {
         @Info("The projectile weapon being used")
-        public final ProjectileWeaponItem projectileWeapon;
+        public final ItemStack projectileWeapon;
 
         @Info("The living entity using the projectile weapon")
         public final LivingEntity entity;
 
-        public EntityProjectileWeaponContext(ProjectileWeaponItem projectileWeapon, LivingEntity entity) {
+        public EntityProjectileWeaponContext(ItemStack projectileWeapon, LivingEntity entity) {
             this.projectileWeapon = projectileWeapon;
             this.entity = entity;
         }
@@ -1744,7 +1843,7 @@ public class ContextUtils {
     }
 
     public static class RenderContext<T extends LivingEntity & IAnimatableJS> {
-        public final GeoEntityRenderer<T> renderer;
+        public final GeoEntityRenderer<T, ?> renderer;
         @Info("The animatable entity being rendered")
         public final T entity;
 
@@ -1757,20 +1856,29 @@ public class ContextUtils {
         @Info("The pose stack for transformations")
         public final PoseStack poseStack;
 
-        @Info("The buffer source for rendering")
-        public final MultiBufferSource bufferSource;
+        @Info("The captured entity render state")
+        public final EntityRenderState renderState;
+
+        @Info("The collector used to submit render nodes")
+        public final SubmitNodeCollector submitNodeCollector;
+
+        @Info("The captured camera render state")
+        public final CameraRenderState cameraRenderState;
 
         @Info("The packed light information")
         public final int packedLight;
 
-        public RenderContext(GeoEntityRenderer<T> renderer, T entity, float entityYaw, float partialTick,
-                             PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+        public RenderContext(GeoEntityRenderer<T, ?> renderer, T entity, float entityYaw, float partialTick,
+                             PoseStack poseStack, EntityRenderState renderState, SubmitNodeCollector submitNodeCollector,
+                             CameraRenderState cameraRenderState, int packedLight) {
             this.renderer = renderer;
             this.entity = entity;
             this.entityYaw = entityYaw;
             this.partialTick = partialTick;
             this.poseStack = poseStack;
-            this.bufferSource = bufferSource;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
+            this.cameraRenderState = cameraRenderState;
             this.packedLight = packedLight;
         }
     }
@@ -1788,19 +1896,28 @@ public class ContextUtils {
         @Info("The pose stack for transformations")
         public final PoseStack poseStack;
 
-        @Info("The buffer source for rendering")
-        public final MultiBufferSource bufferSource;
+        @Info("The captured entity render state")
+        public final EntityRenderState renderState;
+
+        @Info("The collector used to submit render nodes")
+        public final SubmitNodeCollector submitNodeCollector;
+
+        @Info("The captured camera render state")
+        public final CameraRenderState cameraRenderState;
 
         @Info("The packed light information")
         public final int packedLight;
 
         public NLRenderContext(T entity, float entityYaw, float partialTick,
-                               PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+                               PoseStack poseStack, EntityRenderState renderState, SubmitNodeCollector submitNodeCollector,
+                               CameraRenderState cameraRenderState, int packedLight) {
             this.entity = entity;
             this.entityYaw = entityYaw;
             this.partialTick = partialTick;
             this.poseStack = poseStack;
-            this.bufferSource = bufferSource;
+            this.renderState = renderState;
+            this.submitNodeCollector = submitNodeCollector;
+            this.cameraRenderState = cameraRenderState;
             this.packedLight = packedLight;
         }
     }
@@ -1832,6 +1949,9 @@ public class ContextUtils {
     }
 
     public static class ECanTrampleContext implements EntityJSCallbackControlContext {
+        @Info("The server level where trampling is being checked")
+        public final ServerLevel level;
+
         @Info("The block state at the position")
         public final BlockState state;
 
@@ -1839,12 +1959,13 @@ public class ContextUtils {
         public final BlockPos pos;
 
         @Info("The distance fallen before trampling (if applicable)")
-        public final float fallDistance;
+        public final double fallDistance;
 
         @Info("The entity attempting to trample the block")
         public final Entity entity;
 
-        public ECanTrampleContext(BlockState state, BlockPos pos, float fallDistance, Entity entity) {
+        public ECanTrampleContext(ServerLevel level, BlockState state, BlockPos pos, double fallDistance, Entity entity) {
+            this.level = level;
             this.state = state;
             this.pos = pos;
             this.fallDistance = fallDistance;
@@ -1859,9 +1980,17 @@ public class ContextUtils {
         @Info("The source of the damage")
         public final DamageSource damageSource;
 
+        @Info("The server level where the damage is being checked")
+        public final ServerLevel level;
+
         public EDamageContext(Entity entity, DamageSource damageSource) {
+            this(entity, damageSource, null);
+        }
+
+        public EDamageContext(Entity entity, DamageSource damageSource, ServerLevel level) {
             this.entity = entity;
             this.damageSource = damageSource;
+            this.level = level;
         }
     }
 
@@ -1887,7 +2016,7 @@ public class ContextUtils {
         public final Entity entity;
 
         @Info("The distance fallen by the living entity")
-        public final float distance;
+        public final double distance;
 
         @Info("The multiplier applied to calculate fall damage")
         public final float damageMultiplier;
@@ -1895,7 +2024,7 @@ public class ContextUtils {
         @Info("The source of the fall damage")
         public final DamageSource damageSource;
 
-        public EEntityFallDamageContext(Entity entity, float damageMultiplier, float distance, DamageSource damageSource) {
+        public EEntityFallDamageContext(Entity entity, float damageMultiplier, double distance, DamageSource damageSource) {
             this.entity = entity;
             this.distance = distance;
             this.damageMultiplier = damageMultiplier;

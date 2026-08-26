@@ -6,9 +6,8 @@ import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.kubejs.typings.Param;
 import dev.latvian.mods.rhino.util.HideFromJS;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.random.Weight;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.biome.Biome;
@@ -32,7 +31,7 @@ public class BiomeSpawnsEventJS implements KubeEvent {
             @Param(name = "maxCount", value = "The maximum number of entities to spawn")
     })
     public void addSpawn(EntityType<?> entityType, List<String> biomes, int weight, int minCount, int maxCount) {
-        additions.add(new Addition(entityType, new MobSpawnSettings.SpawnerData(entityType, Weight.of(weight), minCount, maxCount), processBiomes(biomes)));
+        additions.add(new Addition(entityType, weight, new MobSpawnSettings.SpawnerData(entityType, minCount, maxCount), processBiomes(biomes)));
     }
 
     @Info(value = "Removes the given entity type spawns from the given biomes", params = {
@@ -44,22 +43,22 @@ public class BiomeSpawnsEventJS implements KubeEvent {
     }
 
     @HideFromJS
-    public static List<Either<ResourceLocation, TagKey<Biome>>> processBiomes(List<String> biomes) {
-        final List<Either<ResourceLocation, TagKey<Biome>>> biomeList = new ArrayList<>();
+    public static List<Either<Identifier, TagKey<Biome>>> processBiomes(List<String> biomes) {
+        final List<Either<Identifier, TagKey<Biome>>> biomeList = new ArrayList<>();
         for (String biome : biomes) {
             if (biome.charAt(0) == '#') {
-                biomeList.add(Either.right(TagKey.create(Registries.BIOME, ResourceLocation.parse(biome.substring(1)))));
+                biomeList.add(Either.right(TagKey.create(Registries.BIOME, Identifier.parse(biome.substring(1)))));
             } else {
-                biomeList.add(Either.left(ResourceLocation.parse(biome)));
+                biomeList.add(Either.left(Identifier.parse(biome)));
             }
         }
         return biomeList;
     }
 
-    public record Addition(EntityType<?> entityType, MobSpawnSettings.SpawnerData spawnData,
-                           List<Either<ResourceLocation, TagKey<Biome>>> biomes) {
+    public record Addition(EntityType<?> entityType, int weight, MobSpawnSettings.SpawnerData spawnData,
+                           List<Either<Identifier, TagKey<Biome>>> biomes) {
     }
 
-    public record Removal(EntityType<?> entityType, List<Either<ResourceLocation, TagKey<Biome>>> biomes) {
+    public record Removal(EntityType<?> entityType, List<Either<Identifier, TagKey<Biome>>> biomes) {
     }
 }

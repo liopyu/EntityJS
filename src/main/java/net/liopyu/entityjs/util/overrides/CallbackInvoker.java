@@ -472,9 +472,6 @@ public final class CallbackInvoker {
 
         private void initArgument(Object value) {
             wrapArgument(value);
-            if (value instanceof Entity entity) {
-                wrapArgument(entity.getTags());
-            }
         }
 
         private Object invokeObject(Object value) {

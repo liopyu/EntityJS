@@ -1,6 +1,5 @@
 package net.liopyu.entityjs.util;
 
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.liopyu.entityjs.EntityJSMod;
 import net.liopyu.entityjs.util.implementation.EventBasedSpawnModifier;
@@ -20,6 +19,6 @@ public class RegistryUtil {
 
     private static final DeferredRegister<MapCodec<? extends BiomeModifier>> BIOME_MODIFIERS = DeferredRegister.create(NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, EntityJSMod.MOD_ID);
 
-    public static final DeferredHolder<MapCodec<? extends BiomeModifier>, MapCodec<EventBasedSpawnModifier>> EVENT_SPAWN_MODIFIER = BIOME_MODIFIERS.register("event_based", () -> MapCodec.assumeMapUnsafe(Codec.unit(EventBasedSpawnModifier::new)));
+    public static final DeferredHolder<MapCodec<? extends BiomeModifier>, MapCodec<EventBasedSpawnModifier>> EVENT_SPAWN_MODIFIER = BIOME_MODIFIERS.register("event_based", () -> MapCodec.unit(EventBasedSpawnModifier::new));
 
 }

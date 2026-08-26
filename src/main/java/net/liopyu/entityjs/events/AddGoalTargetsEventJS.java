@@ -12,6 +12,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.target.*;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
@@ -124,7 +125,9 @@ public class AddGoalTargetsEventJS<T extends Mob> extends GoalEventJS<T> {
             @Param(name = "targetConditions", value = "The conditions under which the targeted entity will be targeted, may be null")
     })
     public <E extends LivingEntity> void nearestAttackableTarget(int priority, Class<E> targetClass, int randomInterval, boolean mustSee, boolean mustReach, @Nullable BooleanCallback<LivingEntity> targetConditions) {
-        selector.addGoal(priority, new NearestAttackableTargetGoal<>(mob, targetClass, randomInterval, mustSee, mustReach, nullablePredicate(targetConditions)));
+        Predicate<LivingEntity> predicate = nullablePredicate(targetConditions);
+        TargetingConditions.Selector selectorPredicate = predicate == null ? null : (target, level) -> predicate.test(target);
+        selector.addGoal(priority, new NearestAttackableTargetGoal<>(mob, targetClass, randomInterval, mustSee, mustReach, selectorPredicate));
     }
 
     @Info(value = "Adds s `HurtByTargetGoal` to the entity, only applicable to **pathfinder** mobs", params = {
@@ -151,7 +154,9 @@ public class AddGoalTargetsEventJS<T extends Mob> extends GoalEventJS<T> {
     })
     public <E extends LivingEntity> void nonTameRandomTarget(int priority, Class<E> targetClass, boolean mustSee, @Nullable BooleanCallback<LivingEntity> targetCondition) {
         if (isTamable) {
-            selector.addGoal(priority, new NonTameRandomTargetGoal<>((TamableAnimal) mob, targetClass, mustSee, nullablePredicate(targetCondition)));
+            Predicate<LivingEntity> predicate = nullablePredicate(targetCondition);
+            TargetingConditions.Selector selectorPredicate = predicate == null ? null : (target, level) -> predicate.test(target);
+            selector.addGoal(priority, new NonTameRandomTargetGoal<>((TamableAnimal) mob, targetClass, mustSee, selectorPredicate));
         }
     }
 

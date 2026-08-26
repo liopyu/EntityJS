@@ -3,13 +3,12 @@ package net.liopyu.entityjs.client.utils;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
-@OnlyIn(Dist.CLIENT)
 public class VertexModifier implements VertexConsumer {
     private final VertexConsumer original;
 
@@ -67,32 +66,22 @@ public class VertexModifier implements VertexConsumer {
     }
 
     @Override
-    public VertexConsumer setWhiteAlpha(int alpha) {
-        return original.setWhiteAlpha(alpha);
-    }
-
-    @Override
     public VertexConsumer setLight(int light) {
         return original.setLight(light);
     }
 
     @Override
-    public void putBulkData(PoseStack.Pose pose, BakedQuad quad, float red, float green, float blue, float alpha, int light, int overlay) {
-        original.putBulkData(pose, quad, red, green, blue, alpha, light, overlay);
+    public VertexConsumer setLineWidth(float width) {
+        return original.setLineWidth(width);
     }
 
     @Override
-    public void putBulkData(PoseStack.Pose pose, BakedQuad quad, float[] colorMultiplier, float red, float green, float blue, float alpha, int[] lights, int overlay, boolean shaded) {
-        original.putBulkData(pose, quad, colorMultiplier, red, green, blue, alpha, lights, overlay, shaded);
-    }
-
-    @Override
-    public VertexConsumer addVertex(Vector3f vector) {
+    public VertexConsumer addVertex(Vector3fc vector) {
         return original.addVertex(vector);
     }
 
     @Override
-    public VertexConsumer addVertex(PoseStack.Pose pose, Vector3f vector) {
+    public VertexConsumer addVertex(PoseStack.Pose pose, Vector3fc vector) {
         return original.addVertex(pose, vector);
     }
 
@@ -102,7 +91,7 @@ public class VertexModifier implements VertexConsumer {
     }
 
     @Override
-    public VertexConsumer addVertex(Matrix4f matrix, float x, float y, float z) {
+    public VertexConsumer addVertex(Matrix4fc matrix, float x, float y, float z) {
         return original.addVertex(matrix, x, y, z);
     }
 

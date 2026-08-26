@@ -53,7 +53,7 @@ public final class RuntimeClassNameCatalog {
     }
 
     private static RuntimeClassNameCatalog build() {
-        if (FMLLoader.getDist() != Dist.CLIENT) {
+        if (FMLLoader.getCurrent().getDist() != Dist.CLIENT) {
             return new RuntimeClassNameCatalog(Set.of());
         }
 
@@ -95,10 +95,7 @@ public final class RuntimeClassNameCatalog {
     }
 
     private static void scanModFiles(Map<String, ClassInfo> classInfos) {
-        try {
-            ModList.get().forEachModFile(modFile -> scanRoot(classInfos, modFile.getSecureJar().getRootPath()));
-        } catch (Throwable ignored) {
-        }
+        // NeoForge 26 no longer exposes mod SecureJar roots through IModFile.
     }
 
     private static void scanJavaClassPath(Map<String, ClassInfo> classInfos) {

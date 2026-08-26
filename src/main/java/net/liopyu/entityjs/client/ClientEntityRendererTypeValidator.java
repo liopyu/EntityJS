@@ -9,10 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 
-@OnlyIn(Dist.CLIENT)
 public final class ClientEntityRendererTypeValidator {
     private ClientEntityRendererTypeValidator() {
     }
@@ -25,17 +22,7 @@ public final class ClientEntityRendererTypeValidator {
             return false;
         }
 
-        EntityRendererProvider.Context context = rendererContext();
-        if (context == null) {
-            return EntityReflection.validateRendererTypeBaseClassCompatibility(id, entityClass, rendererType);
-        }
-
-        try {
-            EntityRenderer<?> renderer = provider.create(context);
-            return validateRendererClass(id, entityClass, rendererType, renderer.getClass());
-        } catch (Throwable ignored) {
-            return EntityReflection.validateRendererTypeBaseClassCompatibility(id, entityClass, rendererType);
-        }
+        return EntityReflection.validateRendererTypeBaseClassCompatibility(id, entityClass, rendererType);
     }
 
     private static boolean validateRendererClass(Object id, Class<? extends Entity> entityClass, EntityType<?> rendererType, Class<?> rendererClass) {
@@ -50,23 +37,4 @@ public final class ClientEntityRendererTypeValidator {
         return false;
     }
 
-    private static EntityRendererProvider.Context rendererContext() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft == null) {
-            return null;
-        }
-        EntityRenderDispatcher dispatcher = minecraft.getEntityRenderDispatcher();
-        if (dispatcher == null) {
-            return null;
-        }
-        return new EntityRendererProvider.Context(
-                dispatcher,
-                minecraft.getItemRenderer(),
-                minecraft.getBlockRenderer(),
-                dispatcher.getItemInHandRenderer(),
-                minecraft.getResourceManager(),
-                minecraft.getEntityModels(),
-                minecraft.font
-        );
-    }
 }

@@ -1,24 +1,30 @@
 package net.liopyu.entityjs.client.nonliving;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.geckolib.constant.DataTickets;
+import com.geckolib.renderer.base.RenderPassInfo;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.client.nonliving.model.CustomNonLivingGeoModelJS;
+import net.liopyu.entityjs.client.renderstate.EntityJSGeoEntityRenderState;
+import net.liopyu.entityjs.client.renderstate.EntityJSRenderStateData;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
 import net.liopyu.entityjs.entities.nonliving.entityjs.WrappedNonLivingAnimatableEntity;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import com.geckolib.renderer.GeoEntityRenderer;
 
 import javax.annotation.Nullable;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-public class CustomKubeJSNonLivingEntityRenderer<T extends Entity & IAnimatableJSCustom> extends GeoEntityRenderer<T> {
+public class CustomKubeJSNonLivingEntityRenderer<T extends Entity & IAnimatableJSCustom> extends GeoEntityRenderer<T, EntityJSGeoEntityRenderState> {
     private final CustomEntityJSBuilder builder;
     private final Map<Entity, WrappedNonLivingAnimatableEntity> wrapperCache = new WeakHashMap<>();
 
@@ -30,16 +36,41 @@ public class CustomKubeJSNonLivingEntityRenderer<T extends Entity & IAnimatableJ
     }
 
     public String entityName() {
-        return this.animatable.getType().toString();
+        return builder.get().toString();
     }
 
     @Override
-    public ResourceLocation getTextureLocation(T entity) {
-        return (ResourceLocation) builder.textureResource.apply(unwrap(entity));
+    public EntityJSGeoEntityRenderState createRenderState(T animatable, Void relatedObject) {
+        return new EntityJSGeoEntityRenderState();
     }
 
     @Override
-    public RenderType getRenderType(T animatable, ResourceLocation texture, @Nullable MultiBufferSource bufferSource, float partialTick) {
+    public void captureDefaultRenderState(T animatable, Void relatedObject, EntityJSGeoEntityRenderState renderState, float partialTick) {
+        T wrappedAnimatable = ensureIAnimatableJS(animatable);
+        super.captureDefaultRenderState(wrappedAnimatable, relatedObject, renderState, partialTick);
+        long instanceId = getInstanceId(wrappedAnimatable, relatedObject);
+        renderState.addGeckolibData(DataTickets.ANIMATABLE_INSTANCE_ID, instanceId);
+        renderState.addGeckolibData(DataTickets.ANIMATABLE_MANAGER, wrappedAnimatable.getAnimatableInstanceCache().getManagerForId(instanceId));
+    }
+
+    @Override
+    public void addRenderData(T animatable, Void relatedObject, EntityJSGeoEntityRenderState renderState, float partialTick) {
+        super.addRenderData(ensureIAnimatableJS(animatable), relatedObject, renderState, partialTick);
+        renderState.addGeckolibData(EntityJSRenderStateData.ENTITY, animatable);
+    }
+
+    private T getRenderedEntity(EntityJSGeoEntityRenderState renderState) {
+        return (T) renderState.getGeckolibData(EntityJSRenderStateData.ENTITY);
+    }
+
+    @Override
+    public Identifier getTextureLocation(EntityJSGeoEntityRenderState renderState) {
+        return (Identifier) builder.textureResource.apply(unwrap(getRenderedEntity(renderState)));
+    }
+
+    @Override
+    public RenderType getRenderType(EntityJSGeoEntityRenderState renderState, Identifier texture) {
+        T animatable = getRenderedEntity(renderState);
         try {
             if (builder.renderTypeFunction != null) {
                 return EntityJSHelperClass.convertToRenderType(builder.renderTypeFunction.apply(unwrap(animatable)), defaultRenderType(texture));
@@ -50,23 +81,24 @@ public class CustomKubeJSNonLivingEntityRenderer<T extends Entity & IAnimatableJ
         return defaultRenderType(texture);
     }
 
-    private RenderType defaultRenderType(ResourceLocation texture) {
+    private RenderType defaultRenderType(Identifier texture) {
         return switch (builder.renderType) {
-            case SOLID -> RenderType.entitySolid(texture);
-            case CUTOUT -> RenderType.entityCutout(texture);
-            case TRANSLUCENT -> RenderType.entityTranslucent(texture);
+            case SOLID -> RenderTypes.entitySolid(texture);
+            case CUTOUT -> RenderTypes.entityCutout(texture);
+            case TRANSLUCENT -> RenderTypes.entityTranslucent(texture);
         };
     }
 
     @Override
-    public void render(T animatable, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
-        T renderEntity = ensureIAnimatableJS(animatable);
+    public void submit(EntityJSGeoEntityRenderState renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState) {
+        T renderEntity = ensureIAnimatableJS(getRenderedEntity(renderState));
         Entity originalEntity = unwrap(renderEntity);
         if (builder.render != null) {
-            final ContextUtils.NLRenderContext<Entity> context = new ContextUtils.NLRenderContext<>(originalEntity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+            float entityYaw = renderState.getOrDefaultGeckolibData(DataTickets.ENTITY_YAW, 0.0F);
+            final ContextUtils.NLRenderContext<Entity> context = new ContextUtils.NLRenderContext<>(originalEntity, entityYaw, renderState.getPartialTick(), poseStack, renderState, submitNodeCollector, cameraRenderState, renderState.getPackedLight());
             EntityJSHelperClass.consumerCallback(builder.render, context, "[EntityJS]: Error in " + originalEntity.getType() + "builder for field: render.");
         }
-        super.render(renderEntity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        super.submit(renderState, poseStack, submitNodeCollector, cameraRenderState);
     }
 
     private Entity unwrap(Entity entity) {

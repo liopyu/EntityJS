@@ -12,7 +12,7 @@ import net.liopyu.entityjs.item.SpawnEggItemBuilder;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -37,10 +37,9 @@ public abstract class MobBuilder<T extends Mob & IAnimatableJS> extends BaseLivi
     public transient Consumer<LivingEntity> ate;
     public transient Object setAmbientSound;
     public transient BooleanCallback<ContextUtils.EntityItemStackContext> canHoldItem;
-    public transient Boolean shouldDespawnInPeaceful;
     public transient BooleanCallback<Mob> canPickUpLoot;
     public transient Boolean isPersistenceRequired;
-    public transient Function<Mob, Object> getAttackBoundingBox;
+    public transient Function<ContextUtils.AttackBoundingBoxContext, Object> getAttackBoundingBox;
     public transient Boolean canJump;
     /*
         public transient Function<LivingEntity, Object> myRidingOffset;
@@ -54,12 +53,12 @@ public abstract class MobBuilder<T extends Mob & IAnimatableJS> extends BaseLivi
     public transient Function<LivingEntity, Object> setMoveControl;
     public transient Function<LivingEntity, Object> setJumpControl;
 
-    public MobBuilder(ResourceLocation i) {
+    public MobBuilder(Identifier i) {
         super(i);
         canJump = true;
         ambientSoundInterval = 120;
         canFireProjectileWeapon = Ingredient.of(Items.BOW);
-        canFireProjectileWeaponPredicate = t -> t.projectileWeapon.getDefaultInstance().is(Items.BOW);
+        canFireProjectileWeaponPredicate = t -> t.projectileWeapon.is(Items.BOW);
         this.eggItem = new SpawnEggItemBuilder(id, this);
     }
 
@@ -284,7 +283,7 @@ public abstract class MobBuilder<T extends Mob & IAnimatableJS> extends BaseLivi
     }
 
     @Info(value = """
-            Sets the sound to play when the entity is ambient using either a string representation or a ResourceLocation object.
+            Sets the sound to play when the entity is ambient using either a string representation or a Identifier object.
             
             Example usage:
             ```javascript
@@ -293,11 +292,11 @@ public abstract class MobBuilder<T extends Mob & IAnimatableJS> extends BaseLivi
             """)
     public MobBuilder<T> setAmbientSound(Object ambientSound) {
         if (ambientSound instanceof String) {
-            this.setAmbientSound = ResourceLocation.parse((String) ambientSound);
-        } else if (ambientSound instanceof ResourceLocation resourceLocation) {
+            this.setAmbientSound = Identifier.parse((String) ambientSound);
+        } else if (ambientSound instanceof Identifier resourceLocation) {
             this.setAmbientSound = resourceLocation;
         } else {
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for setAmbientSound. Value: " + ambientSound + ". Must be a ResourceLocation or String. Example: \"minecraft:entity.zombie.ambient\"");
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for setAmbientSound. Value: " + ambientSound + ". Must be a Identifier or String. Example: \"minecraft:entity.zombie.ambient\"");
             this.setAmbientSound = null;
         }
         return this;
@@ -383,7 +382,7 @@ public abstract class MobBuilder<T extends Mob & IAnimatableJS> extends BaseLivi
             });
             ```
             """)
-    public MobBuilder<T> getAttackBoundingBox(Function<Mob, Object> getAttackBoundingBox) {
+    public MobBuilder<T> getAttackBoundingBox(Function<ContextUtils.AttackBoundingBoxContext, Object> getAttackBoundingBox) {
         this.getAttackBoundingBox = getAttackBoundingBox;
         return this;
     }

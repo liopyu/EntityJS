@@ -14,10 +14,9 @@ import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -28,7 +27,6 @@ import net.minecraft.tags.StructureTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.item.EnderEyeItem;
@@ -60,11 +58,11 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
     public transient float soundPitch;
     public transient boolean overrideSound;
     public transient Function<ContextUtils.ItemUseContext, Object> signalTo;
-    public transient ResourceLocation structure;
-    public transient ResourceLocation structureTag;
+    public transient Identifier structure;
+    public transient Identifier structureTag;
     public transient int chunkRadius;
 
-    public EyeOfEnderItemBuilder(ResourceLocation i, EyeOfEnderJSBuilder parent) {
+    public EyeOfEnderItemBuilder(Identifier i, EyeOfEnderJSBuilder parent) {
         super(i);
         this.parent = parent;
         baseTexture = i.getNamespace() + ":item/" + i.getPath();
@@ -96,7 +94,7 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
             builder.signalToStructureTag("minecraft:village", 100);
             ```
             """)
-    public EyeOfEnderItemBuilder signalToStructureTag(ResourceLocation resourceLocation, int chunkRadius) {
+    public EyeOfEnderItemBuilder signalToStructureTag(Identifier resourceLocation, int chunkRadius) {
         this.structureTag = resourceLocation;
         this.chunkRadius = chunkRadius;
         return this;
@@ -110,7 +108,7 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
             builder.signalToStructureTag("minecraft:village");
             ```
             """)
-    public EyeOfEnderItemBuilder signalToStructureTag(ResourceLocation resourceLocation) {
+    public EyeOfEnderItemBuilder signalToStructureTag(Identifier resourceLocation) {
         this.structureTag = resourceLocation;
         this.chunkRadius = 100;
         return this;
@@ -124,7 +122,7 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
             builder.signalToStructure("minecraft:village_plains", 100);
             ```
             """)
-    public EyeOfEnderItemBuilder signalToStructure(ResourceLocation resourceLocation, int chunkRadius) {
+    public EyeOfEnderItemBuilder signalToStructure(Identifier resourceLocation, int chunkRadius) {
         this.structure = resourceLocation;
         this.chunkRadius = chunkRadius;
         return this;
@@ -138,7 +136,7 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
             builder.signalToStructure("minecraft:village_plains");
             ```
             """)
-    public EyeOfEnderItemBuilder signalToStructure(ResourceLocation resourceLocation) {
+    public EyeOfEnderItemBuilder signalToStructure(Identifier resourceLocation) {
         this.structure = resourceLocation;
         this.chunkRadius = 100;
         return this;
@@ -177,16 +175,16 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
     public Item createObject() {
         return new EnderEyeItem(createItemProperties()) {
             @Override
-            public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pHand) {
-                if (use != null) {
-                    if (use.use(pLevel, pPlayer, pHand)) {
+            public InteractionResult use(Level pLevel, Player pPlayer, InteractionHand pHand) {
+                if (behavior.use != null) {
+                    if (behavior.use.use(pLevel, pPlayer, pHand)) {
                         ItemUtils.startUsingInstantly(pLevel, pPlayer, pHand);
                     }
                 }
                 ItemStack $$3 = pPlayer.getItemInHand(pHand);
                 BlockHitResult $$4 = getPlayerPOVHitResult(pLevel, pPlayer, ClipContext.Fluid.NONE);
                 if ($$4.getType() == HitResult.Type.BLOCK && pLevel.getBlockState($$4.getBlockPos()).is(Blocks.END_PORTAL_FRAME)) {
-                    return InteractionResultHolder.pass($$3);
+                    return InteractionResult.PASS;
                 } else {
                     pPlayer.startUsingItem(pHand);
                     if (pLevel instanceof ServerLevel) {
@@ -205,12 +203,12 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
                                             pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, $$7.position(), GameEvent.Context.of(pPlayer));
                                             pLevel.addFreshEntity($$7);
                                         } else {
-                                            return InteractionResultHolder.consume($$3);
+                                            return InteractionResult.CONSUME;
                                         }
                                     pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, $$7.position(), GameEvent.Context.of(pPlayer));
                                     pLevel.addFreshEntity($$7);
                                 } else {
-                                    return InteractionResultHolder.consume($$3);
+                                    return InteractionResult.CONSUME;
                                 }
                             } else if (structureTag != null) {
                                 EyeOfEnderEntityJS $$7 = new EyeOfEnderEntityJS(parent, pLevel, parent.get(), pPlayer.getX(), pPlayer.getY(0.5), pPlayer.getZ());
@@ -223,12 +221,12 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
                                     pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, $$7.position(), GameEvent.Context.of(pPlayer));
                                     pLevel.addFreshEntity($$7);
                                 } else {
-                                    return InteractionResultHolder.consume($$3);
+                                    return InteractionResult.CONSUME;
                                 }
                             } else if (structure != null) {
-                                ResourceLocation structureId = structure;
-                                Registry<Structure> structureRegistry = pLevel.registryAccess().registryOrThrow(Registries.STRUCTURE);
-                                Optional<Holder.Reference<Structure>> holder = structureRegistry.getHolder(ResourceKey.create(Registries.STRUCTURE, structureId));
+                                Identifier structureId = structure;
+                                var structureRegistry = pLevel.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+                                Optional<Holder.Reference<Structure>> holder = structureRegistry.get(ResourceKey.create(Registries.STRUCTURE, structureId));
 
                                 if (holder.isPresent()) {
                                     HolderSet<Structure> holderSet = HolderSet.direct(holder.get());
@@ -247,11 +245,11 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
                                         pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, eye.position(), GameEvent.Context.of(pPlayer));
                                         pLevel.addFreshEntity(eye);
                                     } else {
-                                        return InteractionResultHolder.consume($$3);
+                                        return InteractionResult.CONSUME;
                                     }
                                 } else {
                                     EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Could not find registry for structure: " + structureId + " in method signalToStructure");
-                                    return InteractionResultHolder.consume($$3);
+                                    return InteractionResult.CONSUME;
                                 }
                             }
                             if (pPlayer instanceof ServerPlayer) {
@@ -270,7 +268,7 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
                             }
                             pPlayer.awardStat(Stats.ITEM_USED.get(this));
                             pPlayer.swing(pHand, true);
-                            return InteractionResultHolder.success($$3);
+                            return InteractionResult.SUCCESS_SERVER;
                         } else if ($$6 != null) {
                             EyeOfEnderEntityJS $$7 = new EyeOfEnderEntityJS(parent, pLevel, parent.get(), pPlayer.getX(), pPlayer.getY(0.5), pPlayer.getZ());
                             $$7.setItem($$3);
@@ -293,11 +291,11 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
                             }
                             pPlayer.awardStat(Stats.ITEM_USED.get(this));
                             pPlayer.swing(pHand, true);
-                            return InteractionResultHolder.success($$3);
+                            return InteractionResult.SUCCESS_SERVER;
                         }
                     }
 
-                    return InteractionResultHolder.consume($$3);
+                    return InteractionResult.CONSUME;
                 }
             }
 

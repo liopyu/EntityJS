@@ -1,11 +1,9 @@
 package net.liopyu.entityjs.builders.living;
 
-import dev.latvian.mods.kubejs.util.Cast;
-import dev.latvian.mods.kubejs.util.UtilsJS;
-import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
-import net.liopyu.entityjs.util.overrides.CallbackInvoker;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Block;
@@ -19,7 +17,6 @@ public class LivingEntityTypeBuilderJS<B extends LivingEntity & IAnimatableJS> {
 
     public EntityType<B> get() {
         var js = this.builder;
-        CallbackInvoker.wrapCallbackFields(js);
 
         var builder = EntityType.Builder.of(js.factory(), js.mobCategory);
         builder
@@ -38,15 +35,26 @@ public class LivingEntityTypeBuilderJS<B extends LivingEntity & IAnimatableJS> {
         }
         if (js.immuneTo != null && js.immuneTo.length > 0) {
             final Block[] blocks = new Block[js.immuneTo.length];
+
+            var blockRegistry = BuiltInRegistries.BLOCK;
+
             for (int i = 0; i < js.immuneTo.length; i++) {
-                blocks[i] = BuiltInRegistries.BLOCK.get(js.immuneTo[i]);
+                blocks[i] = blockRegistry.getValue(js.immuneTo[i]);
             }
+
             builder.immuneTo(blocks);
         }
         if (!js.summonable) {
             builder.noSummon();
         }
+        if (js.shouldDespawnInPeaceful) {
+            builder.notInPeaceful();
+        }
+        ResourceKey<EntityType<?>> key = ResourceKey.create(
+                Registries.ENTITY_TYPE,
+                js.id
+        );
 
-        return (EntityType<B>) builder.build(js.id.toString()); // If this fails, uh... do better?
+        return (EntityType<B>) builder.build(key);// If this fails, uh... do better?
     }
 }

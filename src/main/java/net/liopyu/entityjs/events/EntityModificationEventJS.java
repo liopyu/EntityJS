@@ -7,7 +7,7 @@ import dev.latvian.mods.rhino.util.HideFromJS;
 import net.liopyu.entityjs.builders.modification.*;
 import net.liopyu.entityjs.util.overrides.CallbackInvoker;
 import net.liopyu.entityjs.util.EventHandlers;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.projectile.Projectile;
 
@@ -22,8 +22,8 @@ public class EntityModificationEventJS implements KubeEvent {
     private final Object builder;
     private final EntityType<?> entityType;
     private boolean posted;
-    public static final Map<ResourceLocation, Consumer<ModifyEntityBuilder>> createCustomMap = new HashMap<>();
-    private static final Set<ResourceLocation> appliedCustomModifiers = new HashSet<>();
+    public static final Map<Identifier, Consumer<ModifyEntityBuilder>> createCustomMap = new HashMap<>();
+    private static final Set<Identifier> appliedCustomModifiers = new HashSet<>();
 
     // Must use #getOrCreate
     private EntityModificationEventJS(EntityType<?> entityType, Entity entity) {
@@ -61,7 +61,7 @@ public class EntityModificationEventJS implements KubeEvent {
     }
 
     @HideFromJS
-    public static void applyCustomModifierIfNeeded(ResourceLocation entityType, ModifyEntityBuilder builder) {
+    public static void applyCustomModifierIfNeeded(Identifier entityType, ModifyEntityBuilder builder) {
         Consumer<ModifyEntityBuilder> customConsumer = createCustomMap.get(entityType);
         if (customConsumer == null || !appliedCustomModifiers.add(entityType)) {
             return;

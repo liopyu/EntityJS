@@ -1,8 +1,6 @@
 package net.liopyu.entityjs.mixin;
 
-import com.mojang.serialization.Dynamic;
 import dev.latvian.mods.kubejs.typings.Info;
-import dev.latvian.mods.kubejs.util.Cast;
 import dev.latvian.mods.rhino.util.HideFromJS;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyEntityBuilder;
@@ -20,7 +18,7 @@ import net.liopyu.entityjs.util.overrides.CallbackUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -160,24 +158,23 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         return Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getResourceKey(entityJs$getLivingEntity().getType())).get();
     }
 
-    @Inject(method = "brainProvider", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
-    public void brainProvider(CallbackInfoReturnable<Brain.Provider<?>> cir) {
-        if (EventHandlers.buildBrainProvider.hasListeners(entityJs$getTypeId())) {
-            final BuildBrainProviderEventJS<?> event = new BuildBrainProviderEventJS<>();
-            EventHandlers.buildBrainProvider.post(event, entityJs$getTypeId());
-            cir.setReturnValue(event.provide());
-        }
-    }
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Inject(method = "makeBrain", at = @At("RETURN"), remap = true, cancellable = true)
+    private void entityjs$makeBrain(Brain.Packed packedBrain, CallbackInfoReturnable<Brain<? extends LivingEntity>> cir) {
+        final ResourceKey<EntityType<?>> typeId = entityJs$getTypeId();
+        Brain<? extends LivingEntity> brain = cir.getReturnValue();
 
-    @Inject(method = "makeBrain", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
-    public void makeBrain(Dynamic<?> pDynamic, CallbackInfoReturnable<Brain<?>> cir) {
-        if (EventHandlers.buildBrain.hasListeners(entityJs$getTypeId())) {
-            final Brain<?> brain = Cast.to(((LivingEntityAccessor) entityJs$getLivingEntity()).entityJs$brainProvider().makeBrain(pDynamic));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), entityJs$getTypeId());
+        if (EventHandlers.buildBrainProvider.hasListeners(typeId)) {
+            final BuildBrainProviderEventJS<?> event = new BuildBrainProviderEventJS<>();
+            EventHandlers.buildBrainProvider.post(event, typeId);
+            brain = ((Brain.Provider) event.provide()).makeBrain(entityJs$getLivingEntity(), packedBrain);
             cir.setReturnValue(brain);
         }
-    }
 
+        if (EventHandlers.buildBrain.hasListeners(typeId)) {
+            EventHandlers.buildBrain.post(new BuildBrainEventJS((Brain) brain), typeId);
+        }
+    }
 
     @Inject(method = "tickDeath", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
     protected void tickDeath(CallbackInfo ci) {
@@ -202,7 +199,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
 
     //(Base LivingEntity/Entity Overrides)
     @Inject(method = "doHurtTarget", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
-    private void entityjs$doHurtTarget(Entity pTarget, CallbackInfoReturnable<Boolean> cir) {
+    private void entityjs$doHurtTarget(ServerLevel level, Entity pTarget, CallbackInfoReturnable<Boolean> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
             if (entityJs$builder != null && builder.onHurtTarget != null) {
                 final ContextUtils.LineOfSightContext context = new ContextUtils.LineOfSightContext(pTarget, entityJs$getLivingEntity());
@@ -459,7 +456,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
 
 
     @Inject(method = "calculateFallDamage", at = @At("RETURN"), remap = true, cancellable = true)
-    private void entityjs$calculateFallDamage(float pFallDistance, float pDamageMultiplier, CallbackInfoReturnable<Integer> cir) {
+    private void entityjs$calculateFallDamage(double pFallDistance, float pDamageMultiplier, CallbackInfoReturnable<Integer> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
             if (builder.calculateFallDamage == null) return;
             final ContextUtils.CalculateFallDamageContext context = new ContextUtils.CalculateFallDamageContext(pFallDistance, pDamageMultiplier, entityJs$getLivingEntity());
@@ -480,9 +477,9 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
             final ContextUtils.HurtContext context = new ContextUtils.HurtContext(entityJs$getLivingEntity(), pDamageSource);
             Object obj = EntityJSHelperClass.convertObjectToDesired(entityJs$withReturnFallback("setHurtSound", cir, () -> builder.setHurtSound.apply(context)), "resourcelocation");
             if (obj != null)
-                cir.setReturnValue(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) obj));
+                cir.setReturnValue(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) obj));
             else
-                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for setHurtSound from entity: " + entityJs$entityName() + ". Value: " + builder.setHurtSound.apply(context) + ". Must be a ResourceLocation or String. Defaulting to \"minecraft:entity.generic.hurt\"");
+                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for setHurtSound from entity: " + entityJs$entityName() + ". Value: " + builder.setHurtSound.apply(context) + ". Must be a Identifier or String. Defaulting to \"minecraft:entity.generic.hurt\"");
 
         }
     }
@@ -593,7 +590,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
     private void entityjs$getDeathSound(CallbackInfoReturnable<SoundEvent> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
             if (builder.setDeathSound == null) return;
-            cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.setDeathSound)));
+            cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setDeathSound)));
 
         }
     }
@@ -603,8 +600,8 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
             if (builder.fallSounds != null)
                 cir.setReturnValue(new LivingEntity.Fallsounds(
-                        Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.smallFallSound)),
-                        Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.largeFallSound))
+                        Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.smallFallSound)),
+                        Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.largeFallSound))
                 ));
         }
     }
@@ -613,7 +610,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
     private void entityjs$getEatingSound(ItemStack pStack, CallbackInfoReturnable<SoundEvent> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
             if (builder.eatingSound != null)
-                cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.get((ResourceLocation) builder.eatingSound)));
+                cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.eatingSound)));
 
         }
     }
@@ -900,10 +897,10 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
     }
 
     @Inject(method = "actuallyHurt", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
-    private void entityjs$actuallyHurt(DamageSource pDamageSource, float pDamageAmount, CallbackInfo ci) {
+    private void entityjs$actuallyHurt(ServerLevel level, DamageSource pDamageSource, float pDamageAmount, CallbackInfo ci) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
             if (builder.onHurt != null) {
-                final ContextUtils.EntityDamageContext context = new ContextUtils.EntityDamageContext(pDamageSource, pDamageAmount, entityJs$getLivingEntity());
+                final ContextUtils.EntityDamageContext context = new ContextUtils.EntityDamageContext(pDamageSource, pDamageAmount, entityJs$getLivingEntity(), level);
                 entityJs$withMixinFallback("onHurt", ci, () ->
                         EntityJSHelperClass.consumerCallback(builder.onHurt, context, "[EntityJS]: Error in " + entityJs$entityName() + "builder for field: onHurt."));
             }

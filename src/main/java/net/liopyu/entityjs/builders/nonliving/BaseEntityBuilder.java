@@ -17,7 +17,7 @@ import net.liopyu.entityjs.entities.nonliving.entityjs.IAnimatableJSNL;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.CallbackInvoker;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,16 +27,16 @@ import net.minecraft.world.item.Item;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLLoader;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.keyframe.event.CustomInstructionKeyframeEvent;
-import software.bernie.geckolib.animation.keyframe.event.KeyFrameEvent;
-import software.bernie.geckolib.animation.keyframe.event.ParticleKeyframeEvent;
-import software.bernie.geckolib.animation.keyframe.event.SoundKeyframeEvent;
-import software.bernie.geckolib.animation.keyframe.event.data.CustomInstructionKeyframeData;
-import software.bernie.geckolib.animation.keyframe.event.data.KeyFrameData;
-import software.bernie.geckolib.animation.keyframe.event.data.ParticleKeyframeData;
-import software.bernie.geckolib.animation.keyframe.event.data.SoundKeyframeData;
-import software.bernie.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.animation.*;
+import com.geckolib.animation.object.LoopType;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.KeyFrameEvent;
+import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.cache.animation.keyframeevent.CustomInstructionKeyframeData;
+import com.geckolib.cache.animation.keyframeevent.KeyFrameData;
+import com.geckolib.cache.animation.keyframeevent.ParticleKeyframeData;
+import com.geckolib.cache.animation.keyframeevent.SoundKeyframeData;
+import com.geckolib.constant.dataticket.DataTicket;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -101,7 +101,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
     public transient boolean summonable;
     public transient boolean save;
     public transient boolean fireImmune;
-    public transient ResourceLocation[] immuneTo;
+    public transient Identifier[] immuneTo;
     public transient boolean spawnFarFromPlayer;
     public transient float scaleHeight;
     public transient float scaleWidth;
@@ -114,7 +114,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
     public transient boolean facesTrajectory = false;
     public transient BooleanCallback<Entity> canBeCollidedWith;
 
-    public BaseEntityBuilder(ResourceLocation i) {
+    public BaseEntityBuilder(Identifier i) {
         super(i);
         translationKey("entity." + i.getNamespace() + "." + i.getPath());
         thisList.add(this);
@@ -122,7 +122,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         height = 1;
         summonable = true;
         save = true;
-        //immuneTo = ResourceLocation.parse[0];
+        //immuneTo = Identifier.parse[0];
         fireImmune = false;
         spawnFarFromPlayer = false;
         clientTrackingRange = 5;
@@ -131,9 +131,9 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         isAttackable = true;
         renderType = BaseEntityBuilder.RenderType.CUTOUT;
         animationSuppliers = new ArrayList<>();
-        modelResource = t -> newID("geo/entity/", ".geo.json");
+        modelResource = t -> newID("entity/", "");
         textureResource = t -> newID("textures/entity/", ".png");
-        animationResource = t -> newID("animations/entity/", ".animation.json");
+        animationResource = t -> newID("entity/", "");
         scaleHeight = 1F;
         scaleWidth = 1F;
     }
@@ -196,7 +196,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
                 ```
             """)
     public BaseEntityBuilder<T> newGeoLayer(Consumer<NLGeoLayerJSBuilder<T>> builderConsumer) {
-        if (FMLLoader.getDist() == Dist.CLIENT) {
+        if (FMLLoader.getCurrent().getDist() == Dist.CLIENT) {
             NLGeoLayerJSBuilder<T> layerBuild = new NLGeoLayerJSBuilder<>(this);
             builderConsumer.accept(layerBuild);
             layerList.add(layerBuild);
@@ -218,7 +218,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
                 ```
             """)
     public BaseEntityBuilder<T> newGlowingGeoLayer(Consumer<NLGeoLayerJSBuilder<T>> builderConsumer) {
-        if (FMLLoader.getDist() == Dist.CLIENT) {
+        if (FMLLoader.getCurrent().getDist() == Dist.CLIENT) {
             NLGeoLayerJSBuilder<T> layerBuild = new NLGeoLayerJSBuilder<>(this);
             builderConsumer.accept(layerBuild);
             glowingLayerList.add(layerBuild);
@@ -295,14 +295,14 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             Sets a function to determine the model resource for the entity.
             The provided Function accepts a parameter of type T (the entity),
             allowing changing the model based on information about the entity.
-            The default behavior returns <namespace>:geo/entity/<path>.geo.json.
+            The default behavior returns the GeckoLib 5 logical id <namespace>:entity/<path>.
                         
             Example usage:
             ```javascript
             entityBuilder.modelResource(entity => {
                 // Define logic to determine the model resource for the entity
                 // Use information about the entity provided by the context.
-                return "kubejs:geo/entity/wyrm.geo.json" // Some ResourceLocation representing the model resource;
+                return "kubejs:entity/wyrm" // Some Identifier representing the model resource;
             });
             ```
             """)
@@ -311,12 +311,12 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         modelResource = entity -> {
             Object obj = wrappedFunction.apply(entity);
             if (obj instanceof String && !obj.toString().equals("undefined")) {
-                return ResourceLocation.parse((String) obj);
-            } else if (obj instanceof ResourceLocation) {
-                return (ResourceLocation) obj;
+                return Identifier.parse((String) obj);
+            } else if (obj instanceof Identifier) {
+                return (Identifier) obj;
             } else {
-                EntityJSHelperClass.logWarningMessageOnce("Invalid model resource: " + obj + "Defaulting to " + entity.getBuilder().newID("geo/entity/", ".geo.json"));
-                return entity.getBuilder().newID("geo/entity/", ".geo.json");
+                EntityJSHelperClass.logWarningMessageOnce("Invalid model resource: " + obj + "Defaulting to " + entity.getBuilder().newID("entity/", ""));
+                return entity.getBuilder().newID("entity/", "");
             }
         };
         return this;
@@ -334,7 +334,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             entityBuilder.textureResource(entity => {
                 // Define logic to determine the texture resource for the entity
                 // Use information about the entity provided by the context.
-                return "kubejs:textures/entity/wyrm.png" // Some ResourceLocation representing the texture resource;
+                return "kubejs:textures/entity/wyrm.png" // Some Identifier representing the texture resource;
             });
             ```
             """)
@@ -343,9 +343,9 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         textureResource = entity -> {
             Object obj = wrappedFunction.apply(entity);
             if (obj instanceof String && !obj.toString().equals("undefined")) {
-                return ResourceLocation.parse((String) obj);
-            } else if (obj instanceof ResourceLocation) {
-                return (ResourceLocation) obj;
+                return Identifier.parse((String) obj);
+            } else if (obj instanceof Identifier) {
+                return (Identifier) obj;
             } else {
                 EntityJSHelperClass.logWarningMessageOnce("Invalid texture resource: " + obj + "Defaulting to " + entity.getBuilder().newID("textures/entity/", ".png"));
                 return entity.getBuilder().newID("textures/entity/", ".png");
@@ -366,8 +366,8 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             entityBuilder.animationResource(entity => {
                 // Define logic to determine the animation resource for the entity
                 // Use information about the entity provided by the context.
-                //return some ResourceLocation representing the animation resource;
-                return "kubejs:animations/entity/wyrm.animation.json" // Some ResourceLocation representing the animation resource;
+                //return some Identifier representing the animation resource;
+                return "kubejs:entity/wyrm" // Some Identifier representing the animation resource;
             });
             ```
             """)
@@ -376,12 +376,12 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         animationResource = entity -> {
             Object obj = wrappedFunction.apply(entity);
             if (obj instanceof String && !obj.toString().equals("undefined")) {
-                return ResourceLocation.parse((String) obj);
-            } else if (obj instanceof ResourceLocation) {
-                return (ResourceLocation) obj;
+                return Identifier.parse((String) obj);
+            } else if (obj instanceof Identifier) {
+                return (Identifier) obj;
             } else {
-                EntityJSHelperClass.logWarningMessageOnce("Invalid animation resource: " + obj + ". Defaulting to " + entity.getBuilder().newID("animations/entity/", ".animation.json"));
-                return entity.getBuilder().newID("animations/entity/", ".animation.json");
+                EntityJSHelperClass.logWarningMessageOnce("Invalid animation resource: " + obj + ". Defaulting to " + entity.getBuilder().newID("entity/", ""));
+                return entity.getBuilder().newID("entity/", "");
             }
         };
         return this;
@@ -444,19 +444,19 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             ```
             """)
     public BaseEntityBuilder<T> setSwimSound(Object sound) {
-        if (sound instanceof String) setSwimSound = ResourceLocation.parse((String) sound);
-        else if (sound instanceof ResourceLocation) setSwimSound = (ResourceLocation) sound;
+        if (sound instanceof String) setSwimSound = Identifier.parse((String) sound);
+        else if (sound instanceof Identifier) setSwimSound = (Identifier) sound;
         else {
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for setSwimSound. Value: " + sound + ". Must be a ResourceLocation or String. Example: \"minecraft:entity.generic.swim\"");
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for setSwimSound. Value: " + sound + ". Must be a Identifier or String. Example: \"minecraft:entity.generic.swim\"");
 
-            setSwimSound = ResourceLocation.parse("minecraft:entity.generic.swim");
+            setSwimSound = Identifier.parse("minecraft:entity.generic.swim");
         }
         return this;
     }
 
 
     @Info(value = """
-            Sets the swim splash sound for the entity using either a string representation or a ResourceLocation object.
+            Sets the swim splash sound for the entity using either a string representation or a Identifier object.
             
             Example usage:
             ```javascript
@@ -465,13 +465,13 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             """)
     public BaseEntityBuilder<T> setSwimSplashSound(Object sound) {
         if (sound instanceof String) {
-            setSwimSplashSound = ResourceLocation.parse((String) sound);
-        } else if (sound instanceof ResourceLocation) {
-            setSwimSplashSound = (ResourceLocation) sound;
+            setSwimSplashSound = Identifier.parse((String) sound);
+        } else if (sound instanceof Identifier) {
+            setSwimSplashSound = (Identifier) sound;
         } else {
-            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for setSwimSplashSound. Value: " + sound + ". Must be a ResourceLocation or String. Example: \"minecraft:entity.generic.splash\"");
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for setSwimSplashSound. Value: " + sound + ". Must be a Identifier or String. Example: \"minecraft:entity.generic.splash\"");
 
-            setSwimSplashSound = ResourceLocation.fromNamespaceAndPath("minecraft", "entity/generic/splash");
+            setSwimSplashSound = Identifier.fromNamespaceAndPath("minecraft", "entity/generic/splash");
         }
         return this;
     }
@@ -1046,8 +1046,8 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             """)
     public BaseEntityBuilder<T> immuneTo(String... blockNames) {
         this.immuneTo = Arrays.stream(blockNames)
-                .map(ResourceLocation::parse)
-                .toArray(ResourceLocation[]::new);
+                .map(Identifier::parse)
+                .toArray(Identifier[]::new);
         return this;
     }
 
@@ -1126,14 +1126,14 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             Sets a function to determine the model resource for the entity.
             The provided Function accepts a parameter of type T (the entity),
             allowing changing the model based on information about the entity.
-            The default behavior returns <namespace>:geo/entity/<path>.geo.json.
+            The default behavior returns the GeckoLib 5 logical id <namespace>:entity/<path>.
             
             Example usage:
             ```javascript
             entityBuilder.modelResource(entity => {
                 // Define logic to determine the model resource for the entity
                 // Use information about the entity provided by the context.
-                return "kubejs:geo/entity/wyrm.geo.json" // Some ResourceLocation representing the model resource;
+                return "kubejs:entity/wyrm" // Some Identifier representing the model resource;
             });
             ```
             """)
@@ -1142,12 +1142,12 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         modelResource = entity -> {
             Object obj = wrappedFunction.apply(entity);
             if (obj instanceof String && !obj.toString().equals("undefined")) {
-                return ResourceLocation.parse((String) obj);
-            } else if (obj instanceof ResourceLocation) {
-                return (ResourceLocation) obj;
+                return Identifier.parse((String) obj);
+            } else if (obj instanceof Identifier) {
+                return (Identifier) obj;
             } else {
-                EntityJSHelperClass.logWarningMessageOnce("Invalid model resource: " + obj + "Defaulting to " + entity.getBuilder().newID("geo/entity/", ".geo.json"));
-                return entity.getBuilder().newID("geo/entity/", ".geo.json");
+                EntityJSHelperClass.logWarningMessageOnce("Invalid model resource: " + obj + "Defaulting to " + entity.getBuilder().newID("entity/", ""));
+                return entity.getBuilder().newID("entity/", "");
             }
         };
         return this;
@@ -1191,7 +1191,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             entityBuilder.textureResource(entity => {
                 // Define logic to determine the texture resource for the entity
                 // Use information about the entity provided by the context.
-                return "kubejs:textures/entity/wyrm.png" // Some ResourceLocation representing the texture resource;
+                return "kubejs:textures/entity/wyrm.png" // Some Identifier representing the texture resource;
             });
             ```
             """)
@@ -1200,9 +1200,9 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         textureResource = entity -> {
             Object obj = wrappedFunction.apply(entity);
             if (obj instanceof String && !obj.toString().equals("undefined")) {
-                return ResourceLocation.parse((String) obj);
-            } else if (obj instanceof ResourceLocation) {
-                return (ResourceLocation) obj;
+                return Identifier.parse((String) obj);
+            } else if (obj instanceof Identifier) {
+                return (Identifier) obj;
             } else {
                 EntityJSHelperClass.logWarningMessageOnce("Invalid texture resource: " + obj + "Defaulting to " + entity.getBuilder().newID("textures/entity/", ".png"));
                 return entity.getBuilder().newID("textures/entity/", ".png");
@@ -1223,8 +1223,8 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             entityBuilder.animationResource(entity => {
                 // Define logic to determine the animation resource for the entity
                 // Use information about the entity provided by the context.
-                //return some ResourceLocation representing the animation resource;
-                return "kubejs:animations/entity/wyrm.animation.json" // Some ResourceLocation representing the animation resource;
+                //return some Identifier representing the animation resource;
+                return "kubejs:entity/wyrm" // Some Identifier representing the animation resource;
             });
             ```
             """)
@@ -1233,12 +1233,12 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         animationResource = entity -> {
             Object obj = wrappedFunction.apply(entity);
             if (obj instanceof String && !obj.toString().equals("undefined")) {
-                return ResourceLocation.parse((String) obj);
-            } else if (obj instanceof ResourceLocation) {
-                return (ResourceLocation) obj;
+                return Identifier.parse((String) obj);
+            } else if (obj instanceof Identifier) {
+                return (Identifier) obj;
             } else {
-                EntityJSHelperClass.logWarningMessageOnce("Invalid animation resource: " + obj + ". Defaulting to " + entity.getBuilder().newID("animations/entity/", ".animation.json"));
-                return entity.getBuilder().newID("animations/entity/", ".animation.json");
+                EntityJSHelperClass.logWarningMessageOnce("Invalid animation resource: " + obj + ". Defaulting to " + entity.getBuilder().newID("entity/", ""));
+                return entity.getBuilder().newID("entity/", "");
             }
         };
         return this;
@@ -1558,10 +1558,10 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
             @Nullable BaseEntityBuilder.ICustomInstructionListenerJS<E> instructionListener
     ) {
         public AnimationController<E> get(E entity) {
-            final AnimationController<E> controller = new AnimationController<>(entity, name, translationTicksLength, predicate.toGecko());
+            final AnimationController<E> controller = new AnimationController<>(name, translationTicksLength, predicate.toGecko());
             if (triggerableAnimationID != null) {
                 Object type = EntityJSHelperClass.convertObjectToDesired(loopType, "looptype");
-                controller.triggerableAnim(triggerableAnimationID, RawAnimation.begin().then(triggerableAnimationName, (Animation.LoopType) type));
+                controller.triggerableAnim(triggerableAnimationID, RawAnimation.begin().then(triggerableAnimationName, (LoopType) type));
             }
             if (soundListener != null) {
                 controller.setSoundKeyframeHandler(event -> soundListener.playSound(new BaseEntityBuilder.SoundKeyFrameEventJS<>(event)));
@@ -1611,7 +1611,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
     // Wrappers around geckolib things that allow script writers to know what they're doing
 
     /**
-     * A wrapper around {@link software.bernie.geckolib.animation.AnimationController.AnimationStateHandler IAnimationPredicate}
+     * A wrapper around {@link com.geckolib.animation.AnimationController.AnimationStateHandler IAnimationPredicate}
      * that is easier to work with in js
      */
     @FunctionalInterface
@@ -1651,35 +1651,35 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
      */
     public static class AnimationEventJS<E extends Entity & IAnimatableJSNL> {
         private final List<RawAnimation.Stage> animationList = new ObjectArrayList();
-        private final AnimationState<E> parent;
+        private final AnimationTest<E> parent;
 
-        public AnimationEventJS(AnimationState<E> parent) {
+        public AnimationEventJS(AnimationTest<E> parent) {
             this.parent = parent;
         }
 
         @Info(value = "Returns the number of ticks the entity has been animating for")
         public double getAnimationTick() {
-            return parent.getAnimationTick();
+            return parent.renderState().getAnimatableAge();
         }
 
         @Info(value = "Returns the entity that is being animated")
         public E getEntity() {
-            return parent.getAnimatable();
+            return parent.animatable();
         }
 
         // ?
         public float getLimbSwing() {
-            return parent.getLimbSwing();
+            return parent.renderState() instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState livingState ? livingState.walkAnimationPos : 0.0F;
         }
 
         // ?
         public float getLimbSwingAmount() {
-            return parent.getLimbSwingAmount();
+            return parent.renderState() instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState livingState ? livingState.walkAnimationSpeed : 0.0F;
         }
 
         @Info(value = "Returns a number, in the range [0, 1], how far through the tick it currently is")
         public float getPartialTick() {
-            return parent.getPartialTick();
+            return parent.renderState().getPartialTick();
         }
 
         @Info(value = "If the entity is moving")
@@ -1689,7 +1689,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
 
         @Info(value = "Returns the animation controller this event is part of")
         public AnimationController<E> getController() {
-            return parent.getController();
+            return parent.controller();
         }
 
         @Info(value = """
@@ -1704,44 +1704,44 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
                 """)
         public PlayState addTriggerableAnimation(String animationName, String triggerableAnimationID, Object loopTypeEnum) {
             Object type = EntityJSHelperClass.convertObjectToDesired(loopTypeEnum, "looptype");
-            parent.getController().triggerableAnim(triggerableAnimationID, RawAnimation.begin().then(animationName, (Animation.LoopType) type));
+            parent.controller().triggerableAnim(triggerableAnimationID, RawAnimation.begin().then(animationName, (LoopType) type));
             return PlayState.CONTINUE;
         }
 
         @Info(value = "Sets an animation to play defaulting to the animations.json file loop type")
         public PlayState thenPlay(String animationName) {
-            parent.getController().setAnimation(RawAnimation.begin().then(animationName, Animation.LoopType.DEFAULT));
+            parent.controller().setAnimation(RawAnimation.begin().then(animationName, LoopType.DEFAULT));
             return PlayState.CONTINUE;
         }
 
         @Info(value = "Sets an animation to play in a loop")
         public PlayState thenLoop(String animationName) {
-            parent.getController().setAnimation(RawAnimation.begin().thenLoop(animationName));
+            parent.controller().setAnimation(RawAnimation.begin().thenLoop(animationName));
             return PlayState.CONTINUE;
         }
 
         @Info(value = "Wait a certain amount of ticks before starting the next animation")
         public PlayState thenWait(int ticks) {
-            parent.getController().setAnimation(RawAnimation.begin().thenWait(ticks));
+            parent.controller().setAnimation(RawAnimation.begin().thenWait(ticks));
             return PlayState.CONTINUE;
         }
 
         @Info(value = "Sets an animation to play and hold on the last frame")
         public PlayState thenPlayAndHold(String animationName) {
-            parent.getController().setAnimation(RawAnimation.begin().then(animationName, Animation.LoopType.HOLD_ON_LAST_FRAME));
+            parent.controller().setAnimation(RawAnimation.begin().then(animationName, LoopType.HOLD_ON_LAST_FRAME));
             return PlayState.CONTINUE;
         }
 
         @Info(value = "Sets an animation to play an x amount of times")
         public PlayState thenPlayXTimes(String animationName, int times) {
             for (int i = 0; i < times; ++i) {
-                parent.getController().setAnimation(RawAnimation.begin().then(animationName, i == times - 1 ? Animation.LoopType.DEFAULT : Animation.LoopType.PLAY_ONCE));
+                parent.controller().setAnimation(RawAnimation.begin().then(animationName, i == times - 1 ? LoopType.DEFAULT : LoopType.PLAY_ONCE));
             }
             return PlayState.CONTINUE;
         }
 
         @Info(value = "Adds an animation to the current animation list")
-        public BaseEntityBuilder.AnimationEventJS<E> then(String animationName, Animation.LoopType loopType) {
+        public BaseEntityBuilder.AnimationEventJS<E> then(String animationName, LoopType loopType) {
             this.animationList.add(new RawAnimation.Stage(animationName, loopType));
             return this;
         }
@@ -1753,7 +1753,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
                 Usually used by armor animations to know what item is worn
                 """)
         public Map<DataTicket<?>, ?> getExtraData() {
-            return parent.getExtraData();
+            return parent.renderState().getDataMap();
         }
     }
 
@@ -1769,9 +1769,9 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
 
         protected KeyFrameEventJS(KeyFrameEvent<E, B> parent) {
             animationTick = parent.getAnimationTick();
-            entity = parent.getAnimatable();
-            controller = parent.getController();
-            keyframeData = parent.getKeyframeData();
+            entity = parent.animatable();
+            controller = parent.controller();
+            keyframeData = parent.keyframeData();
         }
     }
 
@@ -1785,9 +1785,9 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         @Info(value = "Gets the sound id given by the Keyframe instruction from the animation. json")
         public final String sound;
 
-        public SoundKeyFrameEventJS(SoundKeyframeEvent<E> parent) {
+        public SoundKeyFrameEventJS(KeyFrameEvent<E, SoundKeyframeData> parent) {
             super(parent);
-            sound = parent.getKeyframeData().getSound();
+            sound = parent.keyframeData().getSound();
         }
     }
 
@@ -1804,11 +1804,11 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         @Info(value = "Gets the script string given by the Keyframe instruction from the animation.json")
         public final String script;
 
-        public ParticleKeyFrameEventJS(ParticleKeyframeEvent<E> parent) {
+        public ParticleKeyFrameEventJS(KeyFrameEvent<E, ParticleKeyframeData> parent) {
             super(parent);
-            effect = parent.getKeyframeData().getEffect();
-            locator = parent.getKeyframeData().getLocator();
-            script = parent.getKeyframeData().script();
+            effect = parent.keyframeData().getEffect();
+            locator = parent.keyframeData().getLocatorName();
+            script = parent.keyframeData().getEffect();
         }
     }
 
@@ -1821,9 +1821,9 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         @Info(value = "A list of all the custom instructions. In Blockbench, each line in the custom instruction box is a separate instruction.")
         public final String instructions;
 
-        public CustomInstructionKeyframeEventJS(CustomInstructionKeyframeEvent<E> parent) {
+        public CustomInstructionKeyframeEventJS(KeyFrameEvent<E, CustomInstructionKeyframeData> parent) {
             super(parent);
-            this.instructions = parent.getKeyframeData().getInstructions();
+            this.instructions = parent.keyframeData().getInstructions();
         }
     }
 

@@ -4,41 +4,70 @@ package net.liopyu.entityjs.util.overrides.data;
 import net.liopyu.entityjs.EntityJSMod;
 import net.liopyu.entityjs.util.EntitySerializerType;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import com.mojang.serialization.Codec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.storage.LevelResource;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 public class SavedDataJS extends SavedData {
     public static final String ID = EntityJSMod.MOD_ID + "_synced";
+    private static final Codec<SavedDataJS> CODEC = CompoundTag.CODEC.xmap(SavedDataJS::loadTag, SavedDataJS::saveTag);
+    private static final SavedDataType<SavedDataJS> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath(EntityJSMod.MOD_ID, "synced"), SavedDataJS::new, CODEC, DataFixTypes.LEVEL);
     private final Map<UUID, Map<String, Tag>> values = new HashMap<>();
     private final Map<UUID, Map<String, Integer>> types = new HashMap<>();
 
     public static SavedDataJS get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(SavedDataJS::new, SavedDataJS::load, DataFixTypes.LEVEL),
-                ID
-        );
+        migrateLegacyFile(level);
+        return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    public static SavedDataJS load(CompoundTag tag, HolderLookup.Provider regs) {
+    private static void migrateLegacyFile(ServerLevel level) {
+        Path worldRoot = level.getServer().getWorldPath(LevelResource.ROOT);
+        Path dataFolder = DimensionType.getStorageFolder(level.dimension(), worldRoot).resolve("data");
+        Path legacyFile = dataFolder.resolve(ID + ".dat");
+        Path currentFile = TYPE.id().withSuffix(".dat").resolveAgainst(dataFolder);
+
+        if (Files.exists(currentFile) || !Files.isRegularFile(legacyFile)) {
+            return;
+        }
+
+        try {
+            Files.createDirectories(currentFile.getParent());
+            Files.copy(legacyFile, currentFile);
+            EntityJSMod.LOGGER.info("Migrated EntityJS synced saved data from {} to {}; the legacy file was retained", legacyFile, currentFile);
+        } catch (IOException exception) {
+            EntityJSMod.LOGGER.warn("Could not migrate EntityJS synced saved data from {}; the legacy file was left untouched", legacyFile, exception);
+        }
+    }
+
+    private static SavedDataJS loadTag(CompoundTag tag) {
         SavedDataJS d = new SavedDataJS();
-        ListTag ents = tag.getList("entries", Tag.TAG_COMPOUND);
+        ListTag ents = tag.getListOrEmpty("entries");
         for (Tag t : ents) {
             CompoundTag c = (CompoundTag) t;
-            UUID id = c.getUUID("id");
+            UUID id = c.read("id", UUIDUtil.CODEC).orElse(null);
+            if (id == null) continue;
             Map<String, Tag> vmap = new HashMap<>();
             Map<String, Integer> tmap = new HashMap<>();
-            ListTag vals = c.getList("values", Tag.TAG_COMPOUND);
+            ListTag vals = c.getListOrEmpty("values");
             for (Tag vt : vals) {
                 CompoundTag vc = (CompoundTag) vt;
-                String name = vc.getString("name");
+                String name = vc.getStringOr("name", "");
                 Tag v = vc.get("v");
-                int type = vc.contains("t", Tag.TAG_INT) ? vc.getInt("t") : -1;
+                int type = vc.getIntOr("t", -1);
                 boolean validType = type < 0 || EntitySerializerType.byOrdinal(type).isPresent();
                 if (v != null && validType) vmap.put(name, v.copy());
                 if (type >= 0 && validType) tmap.put(name, type);
@@ -49,12 +78,12 @@ public class SavedDataJS extends SavedData {
         return d;
     }
 
-    @Override
-    public CompoundTag save(CompoundTag out, HolderLookup.Provider regs) {
+    private CompoundTag saveTag() {
+        CompoundTag out = new CompoundTag();
         ListTag ents = new ListTag();
         for (var e : values.entrySet()) {
             CompoundTag c = new CompoundTag();
-            c.putUUID("id", e.getKey());
+            c.store("id", UUIDUtil.CODEC, e.getKey());
             ListTag vals = new ListTag();
             Map<String, Integer> tmap = types.getOrDefault(e.getKey(), Map.of());
             for (var n : e.getValue().entrySet()) {

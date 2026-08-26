@@ -21,7 +21,6 @@ public class ItemModelJSBuilder<T extends LivingEntity & IAnimatableJS> {
                     bone,
                     item,
                     entity,
-                    bufferSource,
                     partialTick,
                     packedLight,
                     packedOverlay

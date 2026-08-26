@@ -5,11 +5,11 @@ import net.liopyu.entityjs.client.ClientEventHandlers;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.EventHandlers;
 import net.liopyu.entityjs.util.RegistryUtil;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.loading.FMLLoader;
 import org.slf4j.Logger;
 
 import javax.swing.text.html.parser.Entity;
@@ -28,7 +28,7 @@ public class EntityJSMod {
         EventHandlers.init(modBus);
         RegistryUtil.init(modBus);
 
-        if (FMLEnvironment.dist == Dist.CLIENT) {
+        if (FMLLoader.getCurrent().getDist() == Dist.CLIENT) {
             ClientEventHandlers.init(modBus);
         }
     }

@@ -183,7 +183,7 @@ final class ParchmentParameterNameIndex {
         }
 
         try {
-            return SharedConstants.getCurrentVersion().getName();
+            return SharedConstants.getCurrentVersion().name();
         } catch (Throwable ignored) {
             return "";
         }

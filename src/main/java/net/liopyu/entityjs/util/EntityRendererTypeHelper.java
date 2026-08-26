@@ -12,22 +12,22 @@ public final class EntityRendererTypeHelper {
     private EntityRendererTypeHelper() {
     }
 
-    public static <T extends Entity> EntityRenderer<? super T> create(EntityRendererProvider.Context context, CustomEntityBuilder builder) {
+    public static <T extends Entity> EntityRenderer<? super T, ?> create(EntityRendererProvider.Context context, CustomEntityBuilder builder) {
         EntityType<?> rendererType = builder.getEntityRendererType();
         EntityRendererProvider<?> provider = EntityRenderersAccessor.entityjs$getProviders().get(rendererType);
         if (provider == null) {
             throw new IllegalArgumentException("[EntityJS]: No renderer provider was found for entity type " + rendererType + " while registering custom entity " + builder.id + ".");
         }
         try {
-            EntityRenderer<?> renderer = provider.create(context);
+            EntityRenderer<?, ?> renderer = provider.create(context);
             return compatibleRendererOrThrow(builder, renderer, "renderer from entity type " + rendererType);
         } catch (Throwable throwable) {
             throw new IllegalArgumentException("[EntityJS]: Failed to create renderer from entity type " + rendererType + " for custom entity " + builder.id + ".", throwable);
         }
     }
 
-    public static <T extends Entity> EntityRenderer<? super T> compatibleRendererOrThrow(CustomEntityBuilder builder, Object renderer, String source) {
-        if (!(renderer instanceof EntityRenderer<?> entityRenderer)) {
+    public static <T extends Entity> EntityRenderer<? super T, ?> compatibleRendererOrThrow(CustomEntityBuilder builder, Object renderer, String source) {
+        if (!(renderer instanceof EntityRenderer<?, ?> entityRenderer)) {
             throw new IllegalArgumentException("[EntityJS]: Custom entity " + builder.id + " returned an invalid renderer from " + source + ".");
         }
         Class<? extends Entity> rendererEntityClass = EntityReflection.rendererEntityClass(entityRenderer.getClass());
@@ -36,6 +36,6 @@ public final class EntityRendererTypeHelper {
                     + ", but " + source + " (" + entityRenderer.getClass().getName() + ") is typed for " + rendererEntityClass.getName()
                     + ". Use a renderer whose entity type is a superclass of the custom entity class.");
         }
-        return (EntityRenderer<? super T>) entityRenderer;
+        return (EntityRenderer<? super T, ?>) entityRenderer;
     }
 }

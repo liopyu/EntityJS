@@ -3,6 +3,7 @@ package net.liopyu.entityjs.util.overrides.data;
 
 import net.liopyu.entityjs.util.EntitySerializerType;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.*;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -24,7 +25,7 @@ public final class NbtConvert {
             case STRING -> StringTag.valueOf(String.valueOf(o));
             case BOOLEAN -> ByteTag.valueOf((byte) (((Boolean) o) ? 1 : 0));
             case COMPOUND_TAG -> (o instanceof CompoundTag ct) ? ct.copy() : toCompound(o);
-            case UUID -> NbtUtils.createUUID((UUID) o);
+            case UUID -> new IntArrayTag(UUIDUtil.uuidToIntArray((UUID) o));
             case VECTOR3 -> toVec3(vec3x(o), vec3y(o), vec3z(o));
             case QUATERNION -> toQuat((Quaternionf) o);
         };
@@ -32,21 +33,21 @@ public final class NbtConvert {
 
     public static Object fromTag(EntitySerializerType type, Tag tag) {
         return switch (type) {
-            case BYTE -> ((ByteTag) tag).getAsByte();
-            case INT -> ((IntTag) tag).getAsInt();
-            case LONG -> ((LongTag) tag).getAsLong();
-            case FLOAT -> ((FloatTag) tag).getAsFloat();
-            case STRING -> ((StringTag) tag).getAsString();
-            case BOOLEAN -> ((ByteTag) tag).getAsByte() != 0;
+            case BYTE -> ((ByteTag) tag).byteValue();
+            case INT -> ((IntTag) tag).intValue();
+            case LONG -> ((LongTag) tag).longValue();
+            case FLOAT -> ((FloatTag) tag).floatValue();
+            case STRING -> tag.asString().orElse("");
+            case BOOLEAN -> ((ByteTag) tag).byteValue() != 0;
             case COMPOUND_TAG -> ((CompoundTag) tag).copy();
-            case UUID -> NbtUtils.loadUUID(tag);
+            case UUID -> UUIDUtil.uuidFromIntArray(((IntArrayTag) tag).getAsIntArray());
             case VECTOR3 -> {
                 CompoundTag c = (CompoundTag) tag;
-                yield new Vector3f(c.getFloat("x"), c.getFloat("y"), c.getFloat("z"));
+                yield new Vector3f(c.getFloatOr("x", 0.0F), c.getFloatOr("y", 0.0F), c.getFloatOr("z", 0.0F));
             }
             case QUATERNION -> {
                 CompoundTag c = (CompoundTag) tag;
-                yield new Quaternionf(c.getFloat("x"), c.getFloat("y"), c.getFloat("z"), c.getFloat("w"));
+                yield new Quaternionf(c.getFloatOr("x", 0.0F), c.getFloatOr("y", 0.0F), c.getFloatOr("z", 0.0F), c.getFloatOr("w", 1.0F));
             }
         };
     }
@@ -68,7 +69,7 @@ public final class NbtConvert {
         if (o instanceof Short s) return ShortTag.valueOf(s);
         if (o instanceof Byte b) return ByteTag.valueOf(b);
         if (o instanceof Boolean b) return ByteTag.valueOf((byte) (b ? 1 : 0));
-        if (o instanceof UUID u) return NbtUtils.createUUID(u);
+        if (o instanceof UUID u) return new IntArrayTag(UUIDUtil.uuidToIntArray(u));
         if (o instanceof Vector3f v3) return toVec3(v3.x(), v3.y(), v3.z());
         if (o instanceof Vector3d v3d) return toVec3((float) v3d.x(), (float) v3d.y(), (float) v3d.z());
         if (o instanceof Vec3 v) return toVec3((float) v.x, (float) v.y, (float) v.z);
