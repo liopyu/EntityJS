@@ -214,13 +214,13 @@ public class TameableMobJS extends TamableAnimal implements IAnimatableJS, Ownab
     @Override
     protected Brain<TameableMobJS> makeBrain(Brain.Packed packedBrain) {
         Brain.Provider<TameableMobJS> provider = BRAIN_PROVIDER;
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(getTypeId())) {
             final BuildBrainProviderEventJS<TameableMobJS> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             provider = Cast.to(event.provide());
         }
         final Brain<TameableMobJS> brain = provider.makeBrain(this, packedBrain);
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(getTypeId())) {
             EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
         }
         return brain;
@@ -406,7 +406,7 @@ public class TameableMobJS extends TamableAnimal implements IAnimatableJS, Ownab
 
     public boolean isFoodPredicate(ItemStack pStack) {
         if (builder.isFoodPredicate == null) {
-            return this.isFood(pStack);
+            return false;
         }
         final ContextUtils.EntityItemStackContext context = new ContextUtils.EntityItemStackContext(pStack, this);
         Object obj = OverrideUtils.with(() -> false, () -> builder.isFoodPredicate.test(context));
@@ -1197,20 +1197,22 @@ public class TameableMobJS extends TamableAnimal implements IAnimatableJS, Ownab
 
     @Override
     public boolean canAttack(@NotNull LivingEntity entity) {
-        if (builder.canAttack != null) {
-            final ContextUtils.LivingEntityContext context = new ContextUtils.LivingEntityContext(this, entity);
-            try {
-                Object obj = OverrideUtils.with(() -> super.canAttack(entity), () -> builder.canAttack.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj && super.canAttack(entity);
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canAttack from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canAttack(entity));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: canAttack. Defaulting to " + super.canAttack(entity), e);
-            }
-        }
-        return super.canAttack(entity);
+        return LivingEntityOverrides.canAttack(this, builder, entity, () -> super.canAttack(entity));
+    }
+
+    @Override
+    protected float sanitizeScale(float scale) {
+        return LivingEntityOverrides.sanitizeScale(this, builder, () -> super.sanitizeScale(scale));
+    }
+
+    @Override
+    public float getSecondsToDisableBlocking() {
+        return LivingEntityOverrides.getSecondsToDisableBlocking(this, builder, super::getSecondsToDisableBlocking);
+    }
+
+    @Override
+    public boolean canTeleport(Level from, Level to) {
+        return LivingEntityOverrides.canTeleport(this, builder, from, to, () -> super.canTeleport(from, to));
     }
 
     @Override
@@ -1717,13 +1719,6 @@ public class TameableMobJS extends TamableAnimal implements IAnimatableJS, Ownab
     @Override
     public void onRemovedFromLevel() {
         LivingEntityOverrides.onRemovedFromLevel(this, builder, super::onRemovedFromLevel);
-    }
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
-        if (builder.lerpTo != null) {
-            final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
-            EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in lerpTo.");
-        }
     }
 
     @Override

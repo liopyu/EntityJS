@@ -1,5 +1,7 @@
 package net.liopyu.entityjs.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.liopyu.entityjs.builders.modification.ModifyPathfinderMobBuilder;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSUtils;
@@ -61,38 +63,55 @@ public abstract class PathfinderMobMixin/*implements IModifyEntityJS*/ {
         entityJs$builder = eventJS.getBuilder();
     }
 
-    @Inject(method = "getWalkTargetValue(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/LevelReader;)F", at = @At("RETURN"), remap = true, cancellable = true)
-    public void getWalkTargetValue(BlockPos pPos, LevelReader pLevel, CallbackInfoReturnable<Float> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyPathfinderMobBuilder builder) {
-            if (builder.walkTargetValue == null) return;
-            final ContextUtils.EntityBlockPosLevelContext context = new ContextUtils.EntityBlockPosLevelContext(pPos, pLevel, entityJs$getLivingEntity());
-            Object obj = EntityJSHelperClass.convertObjectToDesired(entityJs$withReturnFallback("walkTargetValue", cir, () -> builder.walkTargetValue.apply(context)), "float");
-            if (obj != null) {
-                cir.setReturnValue((float) obj);
-            } else
-                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for walkTargetValue from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a float. Defaulting to " + cir.getReturnValue());
-
+    @WrapOperation(method = {
+            "getWalkTargetValue(Lnet/minecraft/core/BlockPos;)F",
+            "checkSpawnRules(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/entity/EntitySpawnReason;)Z"
+    }, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/PathfinderMob;getWalkTargetValue(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/LevelReader;)F"), require = 2)
+    private float entityjs$walkTargetValueAtUse(PathfinderMob mob, BlockPos pos, LevelReader level,
+                                                Operation<Float> original) {
+        float vanilla = original.call(mob, pos, level);
+        if (!(entityJs$builder instanceof ModifyPathfinderMobBuilder builder) || builder.walkTargetValue == null) {
+            return vanilla;
         }
+        CallbackInfoReturnable<Float> cir = new CallbackInfoReturnable<>("walkTargetValue", true, vanilla);
+        ContextUtils.EntityBlockPosLevelContext context = new ContextUtils.EntityBlockPosLevelContext(pos, level, mob);
+        Object value = EntityJSHelperClass.convertObjectToDesired(
+                entityJs$withReturnFallback("walkTargetValue", cir, () -> builder.walkTargetValue.apply(context)), "float");
+        if (value instanceof Float result) {
+            return result;
+        }
+        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for walkTargetValue from entity: "
+                + entityJs$entityName() + ". Value: " + value + ". Must be a float. Defaulting to " + vanilla);
+        return vanilla;
     }
 
-    @Inject(method = "shouldStayCloseToLeashHolder", at = @At("RETURN"), remap = true, cancellable = true)
-    protected void shouldStayCloseToLeashHolder(CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyPathfinderMobBuilder builder) {
-            if (builder.shouldStayCloseToLeashHolder == null) return;
-            Object value = entityJs$withReturnFallback("shouldStayCloseToLeashHolder", cir, () -> builder.shouldStayCloseToLeashHolder.test(entityJs$getLivingEntity()));
-            if (value instanceof Boolean b) {
-                cir.setReturnValue(b);
-            } else
-                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for shouldStayCloseToLeashHolder from entity: " + entityJs$entityName() + ". Value: " + value + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
-
+    @WrapOperation(method = "closeRangeLeashBehaviour", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/PathfinderMob;shouldStayCloseToLeashHolder()Z"), require = 1)
+    private boolean entityjs$shouldStayCloseAtLeashUse(PathfinderMob mob, Operation<Boolean> original) {
+        boolean vanilla = original.call(mob);
+        if (!(entityJs$builder instanceof ModifyPathfinderMobBuilder builder)
+                || builder.shouldStayCloseToLeashHolder == null) {
+            return vanilla;
         }
+        CallbackInfoReturnable<Boolean> cir = new CallbackInfoReturnable<>("shouldStayCloseToLeashHolder", true, vanilla);
+        Object value = entityJs$withReturnFallback("shouldStayCloseToLeashHolder", cir,
+                () -> builder.shouldStayCloseToLeashHolder.test(mob));
+        if (value instanceof Boolean result) {
+            return result;
+        }
+        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for shouldStayCloseToLeashHolder from entity: "
+                + entityJs$entityName() + ". Value: " + value + ". Must be a boolean. Defaulting to " + vanilla);
+        return vanilla;
     }
 
-    @Inject(method = "followLeashSpeed", at = @At("RETURN"), remap = true, cancellable = true)
-    protected void followLeashSpeed(CallbackInfoReturnable<Double> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyPathfinderMobBuilder builder) {
-            if (builder.followLeashSpeed == null) return;
-            cir.setReturnValue(builder.followLeashSpeed);
+    @WrapOperation(method = "closeRangeLeashBehaviour", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/PathfinderMob;followLeashSpeed()D"), require = 1)
+    private double entityjs$followLeashSpeedAtNavigation(PathfinderMob mob, Operation<Double> original) {
+        double vanilla = original.call(mob);
+        if (entityJs$builder instanceof ModifyPathfinderMobBuilder builder && builder.followLeashSpeed != null) {
+            return builder.followLeashSpeed;
         }
+        return vanilla;
     }
 }

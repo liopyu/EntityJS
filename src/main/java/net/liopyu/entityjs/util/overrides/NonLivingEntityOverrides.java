@@ -4,11 +4,13 @@ import net.liopyu.entityjs.util.BooleanCallback;
 
 import net.liopyu.entityjs.builders.nonliving.BaseEntityBuilder;
 import net.liopyu.entityjs.builders.nonliving.BaseNonAnimatableEntityBuilder;
+import net.liopyu.entityjs.builders.nonliving.entityjs.PartBuilder;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.OverrideUtils;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -125,6 +127,38 @@ public final class NonLivingEntityOverrides {
             EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName(entity) + " builder for field: canCollideWith. Defaulting to " + fallback.getAsBoolean(), e);
             return fallback.getAsBoolean();
         }
+    }
+
+    public static <T extends Entity> boolean canTeleport(T entity, BaseNonAnimatableEntityBuilder<?> builder, Level from, Level to, BooleanSupplier fallback) {
+        return canTeleport(entity, builder == null ? null : builder.canTeleport, from, to, fallback);
+    }
+
+    public static <T extends Entity> boolean canTeleport(T entity, BaseEntityBuilder<?> builder, Level from, Level to, BooleanSupplier fallback) {
+        return canTeleport(entity, builder == null ? null : builder.canTeleport, from, to, fallback);
+    }
+
+    public static boolean canTeleport(Entity entity, PartBuilder<?> builder, Level from, Level to, BooleanSupplier fallback) {
+        return canTeleport(entity, builder == null ? null : builder.canTeleport, from, to, fallback);
+    }
+
+    private static boolean canTeleport(Entity entity, BooleanCallback<ContextUtils.TeleportContext> callback, Level from, Level to, BooleanSupplier fallback) {
+        boolean fallbackValue = fallback.getAsBoolean();
+        if (!fallbackValue || callback == null) {
+            return fallbackValue;
+        }
+
+        var context = new ContextUtils.TeleportContext(entity, from, to);
+        try {
+            Object result = OverrideUtils.with(() -> fallbackValue, () -> callback.test(context));
+            Object converted = EntityJSHelperClass.convertObjectToDesired(result, "boolean");
+            if (converted instanceof Boolean bool) {
+                return fallbackValue && bool;
+            }
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTeleport from entity: " + entityName(entity) + ". Value: " + result + ". Must be a boolean. Defaulting to " + fallbackValue);
+        } catch (Exception e) {
+            EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName(entity) + " builder for field: canTeleport. Defaulting to " + fallbackValue, e);
+        }
+        return fallbackValue;
     }
 
     public static <T extends Entity> boolean canFreeze(T entity, BaseNonAnimatableEntityBuilder<?> builder, BooleanSupplier fallback) {

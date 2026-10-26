@@ -11,6 +11,7 @@ import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
 import net.liopyu.entityjs.entities.nonliving.entityjs.WrappedNonLivingAnimatableEntity;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
+import net.liopyu.entityjs.util.overrides.ICallbackWrapperCache;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -21,12 +22,9 @@ import net.minecraft.world.entity.Entity;
 import com.geckolib.renderer.GeoEntityRenderer;
 
 import javax.annotation.Nullable;
-import java.util.Map;
-import java.util.WeakHashMap;
 
 public class CustomKubeJSNonLivingEntityRenderer<T extends Entity & IAnimatableJSCustom> extends GeoEntityRenderer<T, EntityJSGeoEntityRenderState> {
     private final CustomEntityJSBuilder builder;
-    private final Map<Entity, WrappedNonLivingAnimatableEntity> wrapperCache = new WeakHashMap<>();
 
     public CustomKubeJSNonLivingEntityRenderer(EntityRendererProvider.Context renderManager, CustomEntityJSBuilder builder) {
         super(renderManager, new CustomNonLivingGeoModelJS<>(builder));
@@ -112,6 +110,15 @@ public class CustomKubeJSNonLivingEntityRenderer<T extends Entity & IAnimatableJ
         if (entity instanceof IAnimatableJSCustom animatableJS) {
             return (T) animatableJS;
         }
-        return (T) wrapperCache.computeIfAbsent(entity, key -> new WrappedNonLivingAnimatableEntity(key, builder)).syncFromOriginal();
+        if (entity instanceof ICallbackWrapperCache cache) {
+            Object cached = cache.entityJs$getCachedCallbackWrapper(this);
+            if (cached instanceof WrappedNonLivingAnimatableEntity wrapped) {
+                return (T) wrapped.syncFromOriginal();
+            }
+            WrappedNonLivingAnimatableEntity wrapped = new WrappedNonLivingAnimatableEntity(entity, builder);
+            cache.entityJs$putCachedCallbackWrapper(this, wrapped);
+            return (T) wrapped.syncFromOriginal();
+        }
+        return (T) new WrappedNonLivingAnimatableEntity(entity, builder).syncFromOriginal();
     }
 }

@@ -49,12 +49,12 @@ public class ModifyEntityBuilder implements KubeEvent {
     public transient Consumer<Entity> onClientRemoval;
     public transient Consumer<ContextUtils.EntityInteractContext> onInteract;
     public transient Function<Entity, Object> setMaxFallDistance;
-    public transient Consumer<ContextUtils.LerpToContext> lerpTo;
+    public transient Consumer<ContextUtils.MoveOrInterpolateToContext> moveOrInterpolateTo;
     public transient BooleanCallback<ContextUtils.EntitySqrDistanceContext> shouldRenderAtSqrDistance;
     public transient Consumer<Entity> tick;
     public transient Consumer<ContextUtils.MovementContext> move;
     public transient Boolean isAttackable;
-    public transient BooleanCallback<Entity> canChangeDimensions;
+    public transient BooleanCallback<ContextUtils.TeleportContext> canTeleport;
     public transient Function<Entity, Object> blockSpeedFactor;
     public transient BooleanCallback<Entity> isPickable;
     public transient BooleanCallback<Entity> canBeHitByProjectile;
@@ -847,21 +847,19 @@ public class ModifyEntityBuilder implements KubeEvent {
 
 
     @Info(value = """
-            Sets a predicate function to determine whether the entity can change dimensions.
-            The provided Predicate accepts a {@link Entity} parameter,
-            representing the entity that may attempt to change dimensions.
+            Sets a predicate function to determine whether the entity can teleport between levels.
+            The context provides the entity, source level, and destination level.
             
             Example usage:
             ```javascript
-            modifyBuilder.canChangeDimensions(entity => {
-                // Define the conditions for the entity to be able to change dimensions
-                // Use information about the Entity provided by the context.
+            modifyBuilder.canTeleport(ctx => {
+                const { entity, from, to } = ctx;
                 return false // Some boolean condition indicating if the entity can change dimensions;
             });
             ```
             """)
-    public ModifyEntityBuilder canChangeDimensions(BooleanCallback<Entity> supplier) {
-        canChangeDimensions = supplier;
+    public ModifyEntityBuilder canTeleport(BooleanCallback<ContextUtils.TeleportContext> supplier) {
+        canTeleport = supplier;
         return this;
     }
 
@@ -955,21 +953,23 @@ public class ModifyEntityBuilder implements KubeEvent {
     }
 
     @Info(value = """
-            Sets a consumer to handle lerping (linear interpolation) of the entity's position.
-            
-            @param lerpTo Consumer accepting a {@link ContextUtils.LerpToContext} parameter,
-                            providing information and control over the lerping process.
-            
+            Runs before Minecraft moves the entity or updates its interpolation target.
+            The context contains entity and Optional position (Vec3), yaw, and pitch values.
+            An empty Optional means that component was not supplied by this movement update.
+            All moveOrInterpolateTo overloads invoke this callback once. Vanilla movement runs
+            unless context.cancel() is called; EntityJSUtils.superCall() runs vanilla once immediately.
+
             Example usage:
             ```javascript
-            modifyBuilder.lerpTo(context => {
-                // Custom logic for lerping the entity's position
-                // Access information about the lerping process using the provided context.
-            });
+            entityBuilder.moveOrInterpolateTo(context => {
+                if (context.position.isPresent()) {
+                    const target = context.position.get()
+                }
+            })
             ```
             """)
-    public ModifyEntityBuilder lerpTo(Consumer<ContextUtils.LerpToContext> consumer) {
-        lerpTo = consumer;
+    public ModifyEntityBuilder moveOrInterpolateTo(Consumer<ContextUtils.MoveOrInterpolateToContext> consumer) {
+        moveOrInterpolateTo = consumer;
         return this;
     }
 

@@ -1,21 +1,27 @@
 package net.liopyu.entityjs.item;
 
+import dev.latvian.mods.kubejs.color.SimpleColor;
 import dev.latvian.mods.kubejs.generator.KubeAssetGenerator;
 import dev.latvian.mods.kubejs.item.ItemBuilder;
 import dev.latvian.mods.kubejs.registry.BuilderBase;
 import dev.latvian.mods.kubejs.typings.Info;
-import net.liopyu.entityjs.builders.living.entityjs.MobBuilder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.component.TypedEntityData;
 
+import java.util.Map;
+
 
 public class SpawnEggItemBuilder extends ItemBuilder {
+
+    private static final Identifier DEFAULT_EGG_TEXTURE = Identifier.parse("entityjs:item/spawn_egg_template");
+    private static final SimpleColor TEMPLATE_SHADOW = new SimpleColor(0x404040);
+    private static final SimpleColor TEMPLATE_BACKGROUND = new SimpleColor(0x808080);
+    private static final SimpleColor TEMPLATE_HIGHLIGHT = new SimpleColor(0xC0C0C0);
 
     public transient int backgroundColor = 0xFFFFFFFF;
     public transient int highlightColor = 0xFFFFFFFF;
@@ -48,25 +54,24 @@ public class SpawnEggItemBuilder extends ItemBuilder {
 
     @Override
     public void generateAssets(KubeAssetGenerator generator) {
-        generator.itemModel(id, m -> {
-            if (modelGenerator != null) {
-                modelGenerator.accept(m);
-                return;
-            }
-            if (parentModel != null) {
-                m.parent(parentModel);
+        if (hasCustomModel()) {
+            generateItemModels(generator);
+            return;
+        }
 
-                if (textures.isEmpty()) {
-                    texture(newID("item/", "").toString());
-                }
-                m.textures(textures);
-            } else {
-                m.parent(Identifier.parse("minecraft:item/template_spawn_egg"));
+        Identifier textureId = newID("item/", "");
+        generator.stencil(textureId, DEFAULT_EGG_TEXTURE, Map.of(
+                TEMPLATE_SHADOW, new SimpleColor(shade(backgroundColor, 0.55F)),
+                TEMPLATE_BACKGROUND, new SimpleColor(backgroundColor),
+                TEMPLATE_HIGHLIGHT, new SimpleColor(highlightColor)
+        ));
+        generator.defaultItemModel(id);
+    }
 
-                if (!textures.isEmpty()) {
-                    m.textures(textures);
-                }
-            }
-        });
+    private static int shade(int color, float factor) {
+        int red = Math.min(255, Math.round(((color >>> 16) & 0xFF) * factor));
+        int green = Math.min(255, Math.round(((color >>> 8) & 0xFF) * factor));
+        int blue = Math.min(255, Math.round((color & 0xFF) * factor));
+        return 0xFF000000 | (red << 16) | (green << 8) | blue;
     }
 }

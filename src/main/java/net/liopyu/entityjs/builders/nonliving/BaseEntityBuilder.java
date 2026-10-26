@@ -43,7 +43,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> extends BuilderBase<EntityType<T>> {
-    public transient Consumer<ContextUtils.LerpToContext> lerpTo;
+    public transient Consumer<ContextUtils.MoveOrInterpolateToContext> moveOrInterpolateTo;
     public transient Consumer<ContextUtils.EntityPlayerContext> playerTouch;
     public transient BooleanCallback<ContextUtils.EntitySqrDistanceContext> shouldRenderAtSqrDistance;
     public transient Consumer<Entity> tick;
@@ -91,7 +91,7 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
     public transient BooleanCallback<Entity> showVehicleHealth;
     public transient Consumer<ContextUtils.EThunderHitContext> thunderHit;
     public transient BooleanCallback<ContextUtils.EDamageContext> isInvulnerableTo;
-    public transient BooleanCallback<ContextUtils.ChangeDimensionsContext> canChangeDimensions;
+    public transient BooleanCallback<ContextUtils.TeleportContext> canTeleport;
     public transient BooleanCallback<ContextUtils.EMayInteractContext> mayInteract;
     public transient BooleanCallback<ContextUtils.ECanTrampleContext> canTrample;
     public transient Consumer<Entity> onRemovedFromWorld;
@@ -910,21 +910,19 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
 
 
     @Info(value = """
-            Sets a predicate function to determine whether the entity can change dimensions.
-            The provided Predicate accepts a {@link ContextUtils.ChangeDimensionsContext} parameter,
-            representing the entity that may attempt to change dimensions.
+            Sets a predicate function to determine whether the entity can teleport between levels.
+            The context provides the entity, source level, and destination level.
             
             Example usage:
             ```javascript
-            entityBuilder.canChangeDimensions(ctx => {
-                // Define the conditions for the entity to be able to change dimensions
-                // Use information about the Entity provided by the context.
+            entityBuilder.canTeleport(ctx => {
+                const { entity, from, to } = ctx;
                 return false // Some boolean condition indicating if the entity can change dimensions;
             });
             ```
             """)
-    public BaseEntityBuilder<T> canChangeDimensions(BooleanCallback<ContextUtils.ChangeDimensionsContext> supplier) {
-        canChangeDimensions = supplier;
+    public BaseEntityBuilder<T> canTeleport(BooleanCallback<ContextUtils.TeleportContext> supplier) {
+        canTeleport = supplier;
         return this;
     }
 
@@ -1296,21 +1294,23 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
 
 
     @Info(value = """
-            Sets a consumer to handle lerping (linear interpolation) of the entity's position.
-            
-            @param lerpTo Consumer accepting a {@link ContextUtils.LerpToContext} parameter,
-                            providing information and control over the lerping process.
-            
+            Runs before Minecraft moves the entity or updates its interpolation target.
+            The context contains entity and Optional position (Vec3), yaw, and pitch values.
+            An empty Optional means that component was not supplied by this movement update.
+            All moveOrInterpolateTo overloads invoke this callback once. Vanilla movement runs
+            unless context.cancel() is called; EntityJSUtils.superCall() runs vanilla once immediately.
+
             Example usage:
             ```javascript
-            entityBuilder.lerpTo(context => {
-                // Custom logic for lerping the entity's position
-                // Access information about the lerping process using the provided context.
-            });
+            entityBuilder.moveOrInterpolateTo(context => {
+                if (context.position.isPresent()) {
+                    const target = context.position.get()
+                }
+            })
             ```
             """)
-    public BaseEntityBuilder<T> lerpTo(Consumer<ContextUtils.LerpToContext> consumer) {
-        lerpTo = consumer;
+    public BaseEntityBuilder<T> moveOrInterpolateTo(Consumer<ContextUtils.MoveOrInterpolateToContext> consumer) {
+        moveOrInterpolateTo = consumer;
         return this;
     }
 
@@ -1734,8 +1734,8 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
 
         @Info(value = "Sets an animation to play an x amount of times")
         public PlayState thenPlayXTimes(String animationName, int times) {
-            for (int i = 0; i < times; ++i) {
-                parent.controller().setAnimation(RawAnimation.begin().then(animationName, i == times - 1 ? LoopType.DEFAULT : LoopType.PLAY_ONCE));
+            if (times > 0) {
+                parent.controller().setAnimation(RawAnimation.begin().thenPlayXTimes(animationName, times));
             }
             return PlayState.CONTINUE;
         }
@@ -1743,6 +1743,11 @@ public abstract class BaseEntityBuilder<T extends Entity & IAnimatableJSNL> exte
         @Info(value = "Adds an animation to the current animation list")
         public BaseEntityBuilder.AnimationEventJS<E> then(String animationName, LoopType loopType) {
             this.animationList.add(new RawAnimation.Stage(animationName, loopType));
+            RawAnimation animation = RawAnimation.begin();
+            for (RawAnimation.Stage stage : animationList) {
+                animation.then(stage.animationName(), stage.loopType());
+            }
+            parent.controller().setAnimation(animation);
             return this;
         }
 

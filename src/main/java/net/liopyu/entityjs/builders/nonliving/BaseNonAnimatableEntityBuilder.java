@@ -23,7 +23,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public abstract class BaseNonAnimatableEntityBuilder<T extends Entity> extends BuilderBase<EntityType<T>> {
-    public transient Consumer<ContextUtils.LerpToContext> lerpTo;
+    public transient Consumer<ContextUtils.MoveOrInterpolateToContext> moveOrInterpolateTo;
     public transient Consumer<ContextUtils.EntityPlayerContext> playerTouch;
     public transient BooleanCallback<ContextUtils.EntitySqrDistanceContext> shouldRenderAtSqrDistance;
     public transient Consumer<Entity> tick;
@@ -67,7 +67,7 @@ public abstract class BaseNonAnimatableEntityBuilder<T extends Entity> extends B
     public transient BooleanCallback<Entity> showVehicleHealth;
     public transient Consumer<ContextUtils.EThunderHitContext> thunderHit;
     public transient BooleanCallback<ContextUtils.EDamageContext> isInvulnerableTo;
-    public transient BooleanCallback<ContextUtils.ChangeDimensionsContext> canChangeDimensions;
+    public transient BooleanCallback<ContextUtils.TeleportContext> canTeleport;
     public transient BooleanCallback<ContextUtils.EMayInteractContext> mayInteract;
     public transient BooleanCallback<ContextUtils.ECanTrampleContext> canTrample;
     public transient Consumer<Entity> onRemovedFromWorld;
@@ -808,21 +808,19 @@ public abstract class BaseNonAnimatableEntityBuilder<T extends Entity> extends B
 
 
     @Info(value = """
-            Sets a predicate function to determine whether the entity can change dimensions.
-            The provided Predicate accepts a {@link ContextUtils.ChangeDimensionsContext} parameter,
-            representing the entity that may attempt to change dimensions.
+            Sets a predicate function to determine whether the entity can teleport between levels.
+            The context provides the entity, source level, and destination level.
             
             Example usage:
             ```javascript
-            entityBuilder.canChangeDimensions(ctx => {
-                // Define the conditions for the entity to be able to change dimensions
-                // Use information about the Entity provided by the context.
+            entityBuilder.canTeleport(ctx => {
+                const { entity, from, to } = ctx;
                 return false // Some boolean condition indicating if the entity can change dimensions;
             });
             ```
             """)
-    public BaseNonAnimatableEntityBuilder<T> canChangeDimensions(BooleanCallback<ContextUtils.ChangeDimensionsContext> supplier) {
-        canChangeDimensions = supplier;
+    public BaseNonAnimatableEntityBuilder<T> canTeleport(BooleanCallback<ContextUtils.TeleportContext> supplier) {
+        canTeleport = supplier;
         return this;
     }
 
@@ -1068,21 +1066,23 @@ public abstract class BaseNonAnimatableEntityBuilder<T extends Entity> extends B
 
 
     @Info(value = """
-            Sets a consumer to handle lerping (linear interpolation) of the entity's position.
-            
-            @param lerpTo Consumer accepting a {@link ContextUtils.LerpToContext} parameter,
-                            providing information and control over the lerping process.
-            
+            Runs before Minecraft moves the entity or updates its interpolation target.
+            The context contains entity and Optional position (Vec3), yaw, and pitch values.
+            An empty Optional means that component was not supplied by this movement update.
+            All moveOrInterpolateTo overloads invoke this callback once. Vanilla movement runs
+            unless context.cancel() is called; EntityJSUtils.superCall() runs vanilla once immediately.
+
             Example usage:
             ```javascript
-            entityBuilder.lerpTo(context => {
-                // Custom logic for lerping the entity's position
-                // Access information about the lerping process using the provided context.
-            });
+            entityBuilder.moveOrInterpolateTo(context => {
+                if (context.position.isPresent()) {
+                    const target = context.position.get()
+                }
+            })
             ```
             """)
-    public BaseNonAnimatableEntityBuilder<T> lerpTo(Consumer<ContextUtils.LerpToContext> consumer) {
-        lerpTo = consumer;
+    public BaseNonAnimatableEntityBuilder<T> moveOrInterpolateTo(Consumer<ContextUtils.MoveOrInterpolateToContext> consumer) {
+        moveOrInterpolateTo = consumer;
         return this;
     }
 

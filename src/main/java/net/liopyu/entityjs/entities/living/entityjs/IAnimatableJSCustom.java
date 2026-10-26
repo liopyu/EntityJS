@@ -33,9 +33,7 @@ public interface IAnimatableJSCustom extends GeoAnimatable, GeoEntity {
 
 
     /**
-     * Note for implementors: by default this casts {@code this} to {@code <E extends LivingEntity & IAnimatableJS>},
-     * if your implementation is not a subclass of {@link net.minecraft.world.entity.LivingEntity} this will cause
-     * problems and this will necessitate overriding this method with custom implementations
+     * Registers builder controllers for living and nonliving entity implementations.
      */
     default void registerControllers(AnimatableManager.ControllerRegistrar data) {
         for (CustomEntityJSBuilder.AnimationControllerSupplier<?> supplier : getBuilder().animationSuppliers) {

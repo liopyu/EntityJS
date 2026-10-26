@@ -22,7 +22,6 @@ public class ModifyLivingEntityBuilder extends ModifyEntityBuilder {
     public transient BooleanCallback<LivingEntity> isAffectedByFluids;
     public transient Boolean isAlwaysExperienceDropper;
     public transient BooleanCallback<LivingEntity> isImmobile;
-    public transient Consumer<ContextUtils.LerpToContext> lerpTo;
     public transient Function<LivingEntity, Object> blockSpeedFactor;
     public transient Float setSoundVolume;
     public transient Float setWaterSlowDown;
@@ -37,6 +36,8 @@ public class ModifyLivingEntityBuilder extends ModifyEntityBuilder {
     public transient Function<ContextUtils.HurtContext, Object> setHurtSound;
     public transient BooleanCallback<ContextUtils.EntityTypeEntityContext> canAttackType;
     public transient Function<LivingEntity, Object> scale;
+    public transient Function<LivingEntity, Object> secondsToDisableBlocking;
+    public transient BooleanCallback<ContextUtils.EntityItemLevelContext> canEquipWithDispenser;
     public transient BooleanCallback<LivingEntity> shouldDropExperience;
     public transient Function<LivingEntity, Object> experienceReward;
     public transient Consumer<ContextUtils.EntityEquipmentContext> onEquipItem;
@@ -71,12 +72,8 @@ public class ModifyLivingEntityBuilder extends ModifyEntityBuilder {
     public transient BooleanCallback<LivingEntity> isSleeping;
     public transient Consumer<ContextUtils.EntityBlockPosContext> onStartSleeping;
     public transient Consumer<LivingEntity> onStopSleeping;
-    public transient Consumer<ContextUtils.EntityItemLevelContext> eat;
-    public transient BooleanCallback<ContextUtils.PlayerEntityContext> shouldRiderFaceForward;
     public transient BooleanCallback<LivingEntity> canFreeze;
     public transient BooleanCallback<LivingEntity> isCurrentlyGlowing;
-    public transient BooleanCallback<LivingEntity> canDisableShield;
-    public transient BooleanCallback<LivingEntity> canChangeDimensions;
     public transient Function<ContextUtils.CalculateFallDamageContext, Object> calculateFallDamage;
     public transient Consumer<LivingEntity> aiStep;
     public transient Consumer<ContextUtils.Vec3Context> travel;
@@ -827,7 +824,7 @@ public class ModifyLivingEntityBuilder extends ModifyEntityBuilder {
             this.eatingSound = (Identifier) sound;
         } else {
             EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for eatingSound. Value: " + sound + ". Must be a Identifier or String. Example: \"minecraft:entity.zombie.ambient\"");
-            this.eatingSound = Identifier.fromNamespaceAndPath("minecraft", "entity/zombie/ambient");
+            this.eatingSound = sound;
         }
         return this;
     }
@@ -1118,83 +1115,54 @@ public class ModifyLivingEntityBuilder extends ModifyEntityBuilder {
 
 
     @Info(value = """
-            Sets a callback function to be executed when the entity performs an eating action.
-            The provided Consumer accepts a {@link ContextUtils.EntityItemLevelContext} parameter,
-            representing the context of the entity's interaction with a specific item during eating.
+            Sets the number of seconds this entity disables blocking for.
+            Return 0 to leave blocking enabled.
             
             Example usage:
             ```javascript
-            modifyBuilder.eat(context => {
-                // Custom logic to handle the entity's eating action
-                // Access information about the item being consumed using the provided context.
+            modifyBuilder.secondsToDisableBlocking(entity => 2.5);
+            ```
+            """)
+    public ModifyLivingEntityBuilder secondsToDisableBlocking(Function<LivingEntity, Object> seconds) {
+        secondsToDisableBlocking = seconds;
+        return this;
+    }
+
+    @Info(value = """
+            Sets an additional stack-aware filter for dispenser equipment.
+            
+            Example usage:
+            ```javascript
+            modifyBuilder.canEquipWithDispenser(context => {
+                return context.itemStack.id == 'minecraft:diamond_helmet';
             });
             ```
             """)
-    public ModifyLivingEntityBuilder eat(Consumer<ContextUtils.EntityItemLevelContext> function) {
-        eat = function;
+    public ModifyLivingEntityBuilder canEquipWithDispenser(BooleanCallback<ContextUtils.EntityItemLevelContext> predicate) {
+        canEquipWithDispenser = predicate;
         return this;
     }
 
 
     @Info(value = """
-            Sets a predicate function to determine whether the rider of the entity should face forward.
-            The provided Predicate accepts a {@link ContextUtils.PlayerEntityContext} parameter,
-            representing the context of the player entity riding the main entity.
-            
+            Runs before Minecraft moves the entity or updates its interpolation target.
+            The context contains entity and Optional position (Vec3), yaw, and pitch values.
+            An empty Optional means that component was not supplied by this movement update.
+            All moveOrInterpolateTo overloads invoke this callback once. Vanilla movement runs
+            unless context.cancel() is called; EntityJSUtils.superCall() runs vanilla once immediately.
+
             Example usage:
             ```javascript
-            modifyBuilder.shouldRiderFaceForward(context => {
-                // Define the conditions for the rider to face forward
-                // Use information about the player entity provided by the context.
-                return true //someBoolean;
-            });
+            entityBuilder.moveOrInterpolateTo(context => {
+                if (context.position.isPresent()) {
+                    const target = context.position.get()
+                }
+            })
             ```
             """)
-    public ModifyLivingEntityBuilder shouldRiderFaceForward(BooleanCallback<ContextUtils.PlayerEntityContext> predicate) {
-        shouldRiderFaceForward = predicate;
-        return this;
-    }
-
-
-    @Info(value = """
-            Sets a function to determine whether the entity can disable its target's shield.
-            The provided Predicate accepts a {@link LivingEntity} parameter.
-            
-            Example usage:
-            ```javascript
-            modifyBuilder.canDisableShield(entity => {
-                // Define the conditions to check if the entity can disable its shield
-                // Use information about the LivingEntity provided by the context.
-                return true;
-            });
-            ```
-            """)
-    public ModifyLivingEntityBuilder canDisableShield(BooleanCallback<LivingEntity> predicate) {
-        canDisableShield = predicate;
-        return this;
-    }
-
-
-    @Info(value = """
-            Sets a consumer to handle custom lerping logic for the living entity.
-            
-            @param lerpTo The consumer to handle the custom lerping logic.
-            
-            The consumer should take a LerpToContext as a parameter, providing information about the lerping operation, including the target position, yaw, pitch, increment count, teleport flag, and the entity itself.
-            
-            Example usage:
-            ```javascript
-            modifyBuilder.lerpTo(context => {
-                // Custom lerping logic for the living entity
-                let { x, y, z, yaw, pitch, posRotationIncrements, teleport, entity } = context;
-                // Perform custom lerping operations using the provided context
-                // For example, you can smoothly move the entity from its current position to the target position
-                entity.setPositionAndRotation(x, y, z, yaw, pitch);
-            });
-            ```
-            """)
-    public ModifyLivingEntityBuilder lerpTo(Consumer<ContextUtils.LerpToContext> lerpTo) {
-        this.lerpTo = lerpTo;
+    @Override
+    public ModifyLivingEntityBuilder moveOrInterpolateTo(Consumer<ContextUtils.MoveOrInterpolateToContext> moveOrInterpolateTo) {
+        this.moveOrInterpolateTo = moveOrInterpolateTo;
         return this;
     }
 

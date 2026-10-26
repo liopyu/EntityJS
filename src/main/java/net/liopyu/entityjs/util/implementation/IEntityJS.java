@@ -9,6 +9,8 @@ import net.minecraft.world.entity.Entity;
 public interface IEntityJS {
     boolean entityJs$isMoving();
 
+    boolean entityJs$beforeTick(Runnable vanillaTick);
+
     void entityJs$addSyncedData(EntitySerializerType type, String key, Object value);
 
     Object entityJs$getSyncedData(String identifier);

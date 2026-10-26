@@ -33,7 +33,7 @@ public class SkeletonJSBuilder extends PathfinderMobBuilder<SkeletonEntityJS> {
         defaultGoals = true;
         canConvert = true;
         shootSound = SoundEvents.SKELETON_SHOOT;
-        setArrow = new ItemStack(Items.ARROW);
+        setArrow = ItemStack.EMPTY;
     }
 
     @Info(value = """  

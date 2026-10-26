@@ -63,6 +63,7 @@ import com.geckolib.renderer.layer.builtin.ItemArmorGeoLayer;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.Optional;
 
 public class ContextUtils {
     public static class AttackBoundingBoxContext {
@@ -585,15 +586,15 @@ public class ContextUtils {
         }
     }
 
-    public static class ChangeDimensionsContext {
+    public static class TeleportContext {
         public final Entity entity;
-        public final Level to;
         public final Level from;
+        public final Level to;
 
-        public ChangeDimensionsContext(Entity entity, Level to, Level from) {
+        public TeleportContext(Entity entity, Level from, Level to) {
             this.entity = entity;
-            this.to = to;
             this.from = from;
+            this.to = to;
         }
     }
 
@@ -1560,36 +1561,24 @@ public class ContextUtils {
     }
 
 
-    public static class LerpToContext implements EntityJSCallbackControlContext {
-        @Info("The target x-coordinate for lerping")
-        public final double x;
-
-        @Info("The target y-coordinate for lerping")
-        public final double y;
-
-        @Info("The target z-coordinate for lerping")
-        public final double z;
-
-        @Info("The target yaw for lerping")
-        public final float yaw;
-
-        @Info("The target pitch for lerping")
-        public final float pitch;
-
-        @Info("The number of position rotation increments")
-        public final int posRotationIncrements;
-
-        @Info("The entity to lerp")
+    public static class MoveOrInterpolateToContext implements EntityJSCallbackControlContext {
+        @Info("The entity being moved or assigned an interpolation target")
         public final Entity entity;
 
-        public LerpToContext(double x, double y, double z, float yaw, float pitch, int posRotationIncrements, Entity entity) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
+        @Info("Requested target position; empty when this update only changes rotation")
+        public final Optional<Vec3> position;
+
+        @Info("Requested target yaw in degrees; empty when not supplied")
+        public final Optional<Float> yaw;
+
+        @Info("Requested target pitch in degrees; empty when not supplied")
+        public final Optional<Float> pitch;
+
+        public MoveOrInterpolateToContext(Entity entity, Optional<Vec3> position, Optional<Float> yaw, Optional<Float> pitch) {
+            this.entity = entity;
+            this.position = position;
             this.yaw = yaw;
             this.pitch = pitch;
-            this.posRotationIncrements = posRotationIncrements;
-            this.entity = entity;
         }
     }
 

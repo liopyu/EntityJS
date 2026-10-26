@@ -1,33 +1,42 @@
 package net.liopyu.entityjs.mixin;
 
+import dev.latvian.mods.rhino.util.RemapForJS;
+
 import dev.latvian.mods.kubejs.typings.Info;
-import dev.latvian.mods.rhino.util.HideFromJS;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.liopyu.entityjs.util.overrides.BlockingDurationOverride;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
+import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyEntityBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyLivingEntityBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
+import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.WrappedAnimatableEntity;
 import net.liopyu.entityjs.events.BuildBrainEventJS;
 import net.liopyu.entityjs.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.*;
 import net.liopyu.entityjs.util.overrides.CallbackInvoker;
-import net.liopyu.entityjs.util.overrides.ICallbackWrapperCache;
 import net.liopyu.entityjs.util.implementation.ILivingEntityJS;
 import net.liopyu.entityjs.util.overrides.CallbackProfiler;
 import net.liopyu.entityjs.util.overrides.CallbackUtils;
+import net.liopyu.entityjs.util.overrides.LivingEntityOverrides;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
@@ -44,7 +53,7 @@ import java.util.function.Supplier;
 import static net.liopyu.entityjs.events.EntityModificationEventJS.*;
 
 @Mixin(value = LivingEntity.class, remap = true)
-public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWrapperCache {
+public abstract class LivingEntityMixin implements ILivingEntityJS, Consumable.OverrideConsumeSound {
 
     @Unique
     private Object entityJs$entityObject = this;
@@ -82,9 +91,6 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
     @Unique
     public Object entityJs$builder;
 
-    @Unique
-    private Map<Object, Object> entityJs$callbackWrappers;
-
     @Inject(method = "<init>", at = @At("RETURN"), remap = true)
     private void entityjs$onEntityInit(EntityType<?> pEntityType, Level pLevel, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
@@ -118,32 +124,18 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
             Calls a triggerable animation to be played anywhere.
             """)
     @Override
+    @RemapForJS("triggerAnimation")
     public void entityJs$triggerAnimation(String controllerName, String animName) {
         if (this.entityJs$getAnimatableEntity() != null) {
             this.entityJs$getAnimatableEntity().triggerAnim(controllerName, animName);
         }
     }
 
-    @Override
-    @HideFromJS
-    public Object entityJs$getCachedCallbackWrapper(Object key) {
-        return entityJs$callbackWrappers == null ? null : entityJs$callbackWrappers.get(key);
-    }
-
-    @Override
-    @HideFromJS
-    public void entityJs$putCachedCallbackWrapper(Object key, Object wrapper) {
-        if (entityJs$callbackWrappers == null) {
-            entityJs$callbackWrappers = new WeakHashMap<>();
-        }
-        entityJs$callbackWrappers.put(key, wrapper);
-    }
-
-
     @Unique
     private WrappedAnimatableEntity entityJs$animatableEntity;
 
     @Unique
+    @RemapForJS("getAnimatableEntity")
     public WrappedAnimatableEntity entityJs$getAnimatableEntity() {
         return this.entityJs$animatableEntity;
     }
@@ -264,7 +256,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         }
     }
 
-    @Inject(method = "blockedByShield", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
+    @Inject(method = "blockedByItem", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
     private void entityjs$blockedByShield(LivingEntity pDefender, CallbackInfo ci) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
             if (builder.onBlockedByShield != null) {
@@ -299,14 +291,28 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         }
     }
 
-    @Inject(method = "onEffectRemoved", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
-    private void entityjs$onEffectRemoved(MobEffectInstance pEffectInstance, CallbackInfo ci) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.onEffectRemoved != null) {
-                final ContextUtils.OnEffectContext context = new ContextUtils.OnEffectContext(pEffectInstance, entityJs$getLivingEntity());
-                entityJs$withMixinFallback("onEffectRemoved", ci, () ->
-                        EntityJSHelperClass.consumerCallback(builder.onEffectRemoved, context, "[EntityJS]: Error in " + entityJs$entityName() + "builder for field: onEffectRemoved."));
-            }
+    @WrapMethod(method = "onEffectsRemoved")
+    private void entityjs$onEffectsRemoved(Collection<MobEffectInstance> effects, Operation<Void> original) {
+        if (!(entityJs$builder instanceof ModifyLivingEntityBuilder builder) || builder.onEffectRemoved == null) {
+            original.call(effects);
+            return;
+        }
+        for (MobEffectInstance effect : effects) {
+            CallbackInfo ci = new CallbackInfo("onEffectRemoved", true);
+            boolean[] called = {false};
+            Runnable vanilla = () -> {
+                if (called[0]) return;
+                called[0] = true;
+                original.call(List.of(effect));
+            };
+            ContextUtils.OnEffectContext context = new ContextUtils.OnEffectContext(effect, entityJs$getLivingEntity());
+            CallbackUtils.with("onEffectRemoved", ci, () -> {
+                vanilla.run();
+                ci.cancel();
+                return null;
+            }, () -> EntityJSHelperClass.consumerCallback(builder.onEffectRemoved, context,
+                    "[EntityJS]: Error in onEffectRemoved."));
+            if (!ci.isCancelled()) vanilla.run();
         }
     }
 
@@ -415,22 +421,6 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         }
     }
 
-    @Inject(method = "isAlliedTo(Lnet/minecraft/world/entity/Entity;)Z", at = @At("RETURN"), remap = true, cancellable = true)
-    private void entityjs$isAlliedTo(Entity pEntity, CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder instanceof ModifyLivingEntityBuilder builder
-                && builder.isAlliedTo != null) {
-            final ContextUtils.LineOfSightContext context =
-                    new ContextUtils.LineOfSightContext(pEntity, entityJs$getLivingEntity());
-
-            Object result = entityJs$withReturnFallback("isAlliedTo", cir, () -> builder.isAlliedTo.test(context));
-
-            if (result instanceof Boolean value) {
-                cir.setReturnValue(value);
-            } else {
-                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for isAlliedTo from entity: " + entityJs$entityName() + ". Value: " + result + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
-            }
-        }
-    }
 
     @Inject(method = "isAlwaysExperienceDropper", at = @At("RETURN"), remap = true, cancellable = true)
     private void entityjs$isAlwaysExperienceDropper(CallbackInfoReturnable<Boolean> cir) {
@@ -485,20 +475,6 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
     }
 
 
-    @Inject(method = "canAttackType", at = @At("RETURN"), remap = true, cancellable = true)
-    private void entityjs$canAttackType(EntityType<?> pEntityType, CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.canAttackType != null) {
-                final ContextUtils.EntityTypeEntityContext context = new ContextUtils.EntityTypeEntityContext(entityJs$getLivingEntity(), pEntityType);
-                Object obj = entityJs$withReturnFallback("canAttackType", cir, () -> builder.canAttackType.test(context));
-                if (obj instanceof Boolean) {
-                    cir.setReturnValue((boolean) obj);
-                } else
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canAttackType from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
-            }
-        }
-    }
-
     @Inject(method = "getScale", at = @At("RETURN"), remap = true, cancellable = true)
     private void entityjs$getScale(CallbackInfoReturnable<Float> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
@@ -542,15 +518,30 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
 
     @Inject(method = "canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("RETURN"), remap = true, cancellable = true)
     private void entityjs$canAttack(LivingEntity pTarget, CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.canAttack != null) {
-                final ContextUtils.LivingEntityContext context = new ContextUtils.LivingEntityContext(entityJs$getLivingEntity(), pTarget);
-                Object obj = entityJs$withReturnFallback("canAttack", cir, () -> builder.canAttack.test(context));
-                if (obj instanceof Boolean b) {
-                    boolean bool = b;
-                    cir.setReturnValue(bool);
-                } else
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canAttack from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
+        if (!(entityJs$builder instanceof ModifyLivingEntityBuilder builder) || !cir.getReturnValue()) {
+            return;
+        }
+
+        if (builder.canAttack != null) {
+            var context = new ContextUtils.LivingEntityContext(entityJs$getLivingEntity(), pTarget);
+            Object obj = entityJs$withReturnFallback("canAttack", cir, () -> builder.canAttack.test(context));
+            if (obj instanceof Boolean allowed) {
+                if (!allowed) {
+                    cir.setReturnValue(false);
+                    return;
+                }
+            } else {
+                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canAttack from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
+            }
+        }
+
+        if (builder.canAttackType != null) {
+            var context = new ContextUtils.EntityTypeEntityContext(entityJs$getLivingEntity(), pTarget.getType());
+            Object obj = entityJs$withReturnFallback("canAttackType", cir, () -> builder.canAttackType.test(context));
+            if (obj instanceof Boolean allowed) {
+                cir.setReturnValue(allowed);
+            } else {
+                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canAttackType from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
             }
         }
     }
@@ -606,13 +597,21 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         }
     }
 
-    @Inject(method = "getEatingSound", at = @At("RETURN"), remap = true, cancellable = true)
-    private void entityjs$getEatingSound(ItemStack pStack, CallbackInfoReturnable<SoundEvent> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.eatingSound != null)
-                cir.setReturnValue(Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.eatingSound)));
-
+    @Override
+    public SoundEvent getConsumeSound(ItemStack stack) {
+        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+        Object eatingSound = null;
+        if (consumable != null && consumable.animation() == ItemUseAnimation.EAT) {
+            if (entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
+                eatingSound = builder.eatingSound;
+            } else if (entityJs$getLivingEntity() instanceof IAnimatableJS animatable) {
+                BaseLivingEntityBuilder<?> builder = animatable.getBuilder();
+                eatingSound = builder == null ? null : builder.eatingSound;
+            }
         }
+
+        SoundEvent fallback = consumable == null ? SoundEvents.GENERIC_EAT.value() : consumable.sound().value();
+        return LivingEntityOverrides.resolveEatingSound(entityJs$getLivingEntity(), eatingSound, fallback);
     }
 
     @Inject(method = "onClimbable", at = @At("RETURN"), remap = true, cancellable = true)
@@ -826,33 +825,30 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         }
     }
 
-    @Inject(method = "eat", at = @At("RETURN"), remap = true, cancellable = true)
-    private void entityjs$eat(Level pLevel, ItemStack pFood, CallbackInfoReturnable<ItemStack> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.eat != null) {
-                final ContextUtils.EntityItemLevelContext context = new ContextUtils.EntityItemLevelContext(entityJs$getLivingEntity(), pFood, pLevel);
-                Object obj = entityJs$withReturnFallback("eat", cir, () -> {
-                    EntityJSHelperClass.consumerCallback(builder.eat, context, "[EntityJS]: Error in " + entityJs$entityName() + "builder for field: eat.");
-                    return cir.getReturnValue();
-                });
-                if (obj instanceof ItemStack stack) {
-                    cir.setReturnValue(stack);
-                }
-            }
+    @Inject(method = "canEquipWithDispenser", at = @At("RETURN"), remap = true, cancellable = true)
+    private void entityjs$canEquipWithDispenser(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValue()) {
+            return;
         }
-    }
 
-    @Inject(method = "shouldRiderFaceForward", at = @At("RETURN"), remap = false, cancellable = true)
-    private void entityjs$shouldRiderFaceForward(Player player, CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.shouldRiderFaceForward != null) {
-                final ContextUtils.PlayerEntityContext context = new ContextUtils.PlayerEntityContext(player, entityJs$getLivingEntity());
-                Object obj = entityJs$withReturnFallback("shouldRiderFaceForward", cir, () -> builder.shouldRiderFaceForward.test(context));
-                if (obj instanceof Boolean) {
-                    cir.setReturnValue((boolean) obj);
-                } else
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for shouldRiderFaceForward from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
-            }
+        BooleanCallback<ContextUtils.EntityItemLevelContext> callback = null;
+        if (entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
+            callback = builder.canEquipWithDispenser;
+        } else if (entityJs$getLivingEntity() instanceof IAnimatableJS animatable) {
+            BaseLivingEntityBuilder<?> builder = animatable.getBuilder();
+            callback = builder == null ? null : builder.canEquipWithDispenser;
+        }
+        if (callback == null) {
+            return;
+        }
+
+        var context = new ContextUtils.EntityItemLevelContext(entityJs$getLivingEntity(), stack, entityJs$getLivingEntity().level());
+        BooleanCallback<ContextUtils.EntityItemLevelContext> finalCallback = callback;
+        Object obj = entityJs$withReturnFallback("canEquipWithDispenser", cir, () -> finalCallback.test(context));
+        if (obj instanceof Boolean allowed) {
+            cir.setReturnValue(allowed);
+        } else {
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canEquipWithDispenser from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
         }
     }
 
@@ -883,15 +879,17 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
         }
     }
 
-    @Inject(method = "canDisableShield", at = @At("RETURN"), remap = true, cancellable = true)
-    private void entityjs$canDisableShield(CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "getSecondsToDisableBlocking", at = @At("RETURN"), remap = true, cancellable = true)
+    private void entityjs$getSecondsToDisableBlocking(CallbackInfoReturnable<Float> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.canDisableShield != null) {
-                Object obj = entityJs$withReturnFallback("canDisableShield", cir, () -> builder.canDisableShield.test(entityJs$getLivingEntity()));
-                if (obj instanceof Boolean) {
-                    cir.setReturnValue((boolean) obj);
-                } else
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canDisableShield from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
+            if (builder.secondsToDisableBlocking != null) {
+                BlockingDurationOverride.markHandled(entityJs$getLivingEntity());
+                Object obj = EntityJSHelperClass.convertObjectToDesired(entityJs$withReturnFallback("secondsToDisableBlocking", cir, () -> builder.secondsToDisableBlocking.apply(entityJs$getLivingEntity())), "float");
+                if (obj instanceof Float seconds) {
+                    cir.setReturnValue(seconds);
+                } else {
+                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for secondsToDisableBlocking from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a float. Defaulting to " + cir.getReturnValue());
+                }
             }
         }
     }
@@ -916,18 +914,6 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, ICallbackWra
                     cir.setReturnValue((int) obj);
                 } else
                     EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for experienceReward from entity: " + entityJs$entityName() + ". Value: " + builder.experienceReward.apply(entityJs$getLivingEntity()) + ". Must be an integer. Defaulting to " + cir.getReturnValue());
-            }
-        }
-    }
-
-
-    @Inject(method = "lerpTo", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
-    private void entityjs$lerpTo(double pX, double pY, double pZ, float pYaw, float pPitch, int pPosRotationIncrements, CallbackInfo ci) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyLivingEntityBuilder builder) {
-            if (builder.lerpTo != null) {
-                final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(pX, pY, pZ, pYaw, pPitch, pPosRotationIncrements, entityJs$getLivingEntity());
-                entityJs$withMixinFallback("lerpTo", ci, () ->
-                        EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in " + entityJs$entityName() + "builder for field: lerpTo."));
             }
         }
     }

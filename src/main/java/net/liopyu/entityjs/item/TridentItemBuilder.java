@@ -95,7 +95,7 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
                     int i = this.getUseDuration(p_43394_, p_43396_) - p_43397_;
                     if (i >= 10) {
                         float f = EnchantmentHelper.getTridentSpinAttackStrength(p_43394_, player);
-                        if ((!(f > 0.0F) || player.isInWaterOrRain()) && !player.isPassenger()) {
+                        if (!(f > 0.0F) || (player.isInWaterOrRain() && !player.isPassenger())) {
                             if (!p_43394_.nextDamageWillBreak()) {
                                 Holder<SoundEvent> holder = EnchantmentHelper.pickHighestLevel(p_43394_, EnchantmentEffectComponents.TRIDENT_SOUND)
                                         .orElse(SoundEvents.TRIDENT_THROW);
@@ -108,6 +108,7 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
                                 } else if (SoundEvents.TRIDENT_RIPTIDE_1 == holder) {
                                     sound = riptide1Sound;
                                 } else sound = throwSound;
+                                player.awardStat(Stats.ITEM_USED.get(this));
                                 if (!p_43395_.isClientSide()) {
                                     p_43394_.hurtWithoutBreaking(1, player);
                                     if (f == 0.0F) {
@@ -128,7 +129,6 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
                                     }
                                 }
 
-                                player.awardStat(Stats.ITEM_USED.get(this));
                                 if (f > 0.0F) {
                                     float f7 = player.getYRot();
                                     float f1 = player.getXRot();

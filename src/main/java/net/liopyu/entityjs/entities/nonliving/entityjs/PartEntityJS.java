@@ -1,8 +1,10 @@
 package net.liopyu.entityjs.entities.nonliving.entityjs;
 
 import net.liopyu.entityjs.builders.nonliving.entityjs.PartBuilder;
+import dev.latvian.mods.rhino.util.HideFromJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
+import net.liopyu.entityjs.util.overrides.NonLivingEntityOverrides;
 import net.liopyu.entityjs.util.overrides.OverrideUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -129,12 +131,11 @@ public class PartEntityJS<T extends LivingEntity> extends PartEntity<T> {
         return super.shouldRenderAtSqrDistance(distance);
     }
 
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
-        if (builder.lerpTo != null) {
-            final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
-            OverrideUtils.withAlreadyCalled(() -> builder.lerpTo.accept(context));
-        }
+
+
+    @HideFromJS
+    public PartBuilder<T> getPartBuilder() {
+        return builder;
     }
 
     public T getParent() {
@@ -396,6 +397,11 @@ public class PartEntityJS<T extends LivingEntity> extends PartEntity<T> {
         }
     }
 
+
+    @Override
+    public boolean canTeleport(Level from, Level to) {
+        return NonLivingEntityOverrides.canTeleport(this, builder, from, to, () -> super.canTeleport(from, to));
+    }
 
     @Override
     public boolean canFreeze() {

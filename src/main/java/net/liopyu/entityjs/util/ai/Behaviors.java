@@ -63,7 +63,7 @@ public enum Behaviors {
             @Param(name = "speedModifier", value = "The modifier to the mob's speed when this behavior is active")
     })
     public OneShot<LivingEntity> babyFollowAdult(int minFollowRange, int maxFollowRange, Function<LivingEntity, Float> speedModifier) {
-        return BabyFollowAdult.create(UniformInt.of(minFollowRange, maxFollowRange), cachedFunction(speedModifier), MemoryModuleType.NEAREST_VISIBLE_ADULT, false);
+        return BabyFollowAdult.create(UniformInt.of(minFollowRange, maxFollowRange), cachedFloatFunction(speedModifier), MemoryModuleType.NEAREST_VISIBLE_ADULT, false);
     }
 
     @Info(value = "Creates a `CountCooldownTicks` behavior", params = {
@@ -92,7 +92,7 @@ public enum Behaviors {
             @Param(name = "speedModifier", value = "The modifier to the mob's speed when this behavior is active")
     })
     public FollowTemptation followTemptation(Function<LivingEntity, Float> speedModifier) {
-        return new FollowTemptation(cachedFunction(speedModifier));
+        return new FollowTemptation(cachedFloatFunction(speedModifier));
     }
 
     @Info(value = "Creates a `ForceUnmount` behavior")
@@ -163,8 +163,8 @@ public enum Behaviors {
     }
 
     @Info(value = "Creates an `InteractWithDoor` behavior")
-    public InteractWithDoor interactWithDoor() {
-        return new InteractWithDoor();
+    public BehaviorControl<LivingEntity> interactWithDoor() {
+        return InteractWithDoor.create();
     }
 
     @Info(value = "Creates a `JumpOnBed` behavior, only applicable to **mob** entities", params = {
@@ -317,8 +317,8 @@ public enum Behaviors {
     }
 
     @Info(value = "Creates a `PlayTagWithOtherKids` behavior, only applicable to **pathfinder** mobs")
-    public PlayTagWithOtherKids playTagWithOtherKids() {
-        return new PlayTagWithOtherKids();
+    public BehaviorControl<PathfinderMob> playTagWithOtherKids() {
+        return PlayTagWithOtherKids.create();
     }
 
     @Info(value = "Creates a new `TargetingConditions` for use in `.prepareRamNearestTarget()`", params = {
@@ -454,7 +454,7 @@ public enum Behaviors {
             @Param(name = "speedModifier", value = "The modifier to the mob's speed when this behavior is active")
     })
     public BehaviorControl<Mob> setWalkTargetFromAttackTargetIfTargetOutOfReach(Function<LivingEntity, Float> speedModifier) {
-        return SetWalkTargetFromAttackTargetIfTargetOutOfReach.create(cachedFunction(speedModifier)); // One hell of a name
+        return SetWalkTargetFromAttackTargetIfTargetOutOfReach.create(cachedFloatFunction(speedModifier)); // One hell of a name
     }
 
     @Info(value = "Creates a `SetWalkTargetFromLookTarget` behavior", params = {
@@ -463,7 +463,7 @@ public enum Behaviors {
             @Param(name = "closeEnoughDistance", value = "The distance that is close enough to the target to stop walking")
     })
     public OneShot<LivingEntity> setWalkTargetFromLookTarget(Predicate<LivingEntity> predicate, Function<LivingEntity, Float> speedModifier, int closeEnoughDistance) {
-        return SetWalkTargetFromLookTarget.create(cachedPredicate(predicate), cachedFunction(speedModifier), closeEnoughDistance);
+        return SetWalkTargetFromLookTarget.create(cachedPredicate(predicate), cachedFloatFunction(speedModifier), closeEnoughDistance);
     }
 
     @Info(value = "Creates a `SleepInBed` behavior")
@@ -617,6 +617,15 @@ public enum Behaviors {
 
     private static <T> Predicate<T> cachedPredicate(Predicate<T> callback) {
         return CallbackInvoker.wrapPredicate(callback);
+    }
+
+    private static <T> Function<T, Float> cachedFloatFunction(Function<T, Float> callback) {
+        Function<T, ?> wrapped = cachedFunction(callback);
+        return entity -> {
+            Object value = wrapped.apply(entity);
+            if (value instanceof Number number) return number.floatValue();
+            throw new IllegalArgumentException("Behavior speed callback must return a number, got: " + value);
+        };
     }
 
     private static <T, R> Function<T, R> cachedFunction(Function<T, R> callback) {

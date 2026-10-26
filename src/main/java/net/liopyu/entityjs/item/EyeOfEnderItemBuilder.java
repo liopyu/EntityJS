@@ -175,132 +175,67 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
     public Item createObject() {
         return new EnderEyeItem(createItemProperties()) {
             @Override
-            public InteractionResult use(Level pLevel, Player pPlayer, InteractionHand pHand) {
-                if (behavior.use != null) {
-                    if (behavior.use.use(pLevel, pPlayer, pHand)) {
-                        ItemUtils.startUsingInstantly(pLevel, pPlayer, pHand);
-                    }
+            public InteractionResult use(Level level, Player player, InteractionHand hand) {
+                if (behavior.use != null && behavior.use.use(level, player, hand)) {
+                    ItemUtils.startUsingInstantly(level, player, hand);
                 }
-                ItemStack $$3 = pPlayer.getItemInHand(pHand);
-                BlockHitResult $$4 = getPlayerPOVHitResult(pLevel, pPlayer, ClipContext.Fluid.NONE);
-                if ($$4.getType() == HitResult.Type.BLOCK && pLevel.getBlockState($$4.getBlockPos()).is(Blocks.END_PORTAL_FRAME)) {
+                ItemStack stack = player.getItemInHand(hand);
+                BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE);
+                if (hit.getType() == HitResult.Type.BLOCK && level.getBlockState(hit.getBlockPos()).is(Blocks.END_PORTAL_FRAME)) {
                     return InteractionResult.PASS;
-                } else {
-                    pPlayer.startUsingItem(pHand);
-                    if (pLevel instanceof ServerLevel) {
-                        ServerLevel $$5 = (ServerLevel) pLevel;
-                        BlockPos $$6 = $$5.findNearestMapStructure(StructureTags.EYE_OF_ENDER_LOCATED, pPlayer.blockPosition(), 100, false);
-                        if (signalTo != null || structure != null || structureTag != null) {
-                            if (signalTo != null) {
-                                final ContextUtils.ItemUseContext context = new ContextUtils.ItemUseContext(pLevel, pPlayer, pHand);
-                                Object obj = signalTo.apply(context);
-                                if (obj != null) {
-                                    EyeOfEnderEntityJS $$7 = new EyeOfEnderEntityJS(parent, pLevel, parent.get(), pPlayer.getX(), pPlayer.getY(0.5), pPlayer.getZ());
-                                    $$7.setItem($$3);
-                                    if (obj instanceof BlockPos b)
-                                        if (b != null) {
-                                            $$7.signalTo(b);
-                                            pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, $$7.position(), GameEvent.Context.of(pPlayer));
-                                            pLevel.addFreshEntity($$7);
-                                        } else {
-                                            return InteractionResult.CONSUME;
-                                        }
-                                    pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, $$7.position(), GameEvent.Context.of(pPlayer));
-                                    pLevel.addFreshEntity($$7);
-                                } else {
-                                    return InteractionResult.CONSUME;
-                                }
-                            } else if (structureTag != null) {
-                                EyeOfEnderEntityJS $$7 = new EyeOfEnderEntityJS(parent, pLevel, parent.get(), pPlayer.getX(), pPlayer.getY(0.5), pPlayer.getZ());
-                                $$7.setItem($$3);
-                                var structureTagKey = TagKey.create(Registries.STRUCTURE, structureTag);
-                                BlockPos searchOrigin = pPlayer.blockPosition();
-                                BlockPos location = ((ServerLevel) pLevel).findNearestMapStructure(structureTagKey, searchOrigin, chunkRadius, false);
-                                if (location != null) {
-                                    $$7.signalTo(location);
-                                    pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, $$7.position(), GameEvent.Context.of(pPlayer));
-                                    pLevel.addFreshEntity($$7);
-                                } else {
-                                    return InteractionResult.CONSUME;
-                                }
-                            } else if (structure != null) {
-                                Identifier structureId = structure;
-                                var structureRegistry = pLevel.registryAccess().lookupOrThrow(Registries.STRUCTURE);
-                                Optional<Holder.Reference<Structure>> holder = structureRegistry.get(ResourceKey.create(Registries.STRUCTURE, structureId));
-
-                                if (holder.isPresent()) {
-                                    HolderSet<Structure> holderSet = HolderSet.direct(holder.get());
-                                    BlockPos origin = pPlayer.blockPosition();
-
-                                    Pair<BlockPos, Holder<Structure>> result = ((ServerLevel) pLevel)
-                                            .getChunkSource()
-                                            .getGenerator()
-                                            .findNearestMapStructure((ServerLevel) pLevel, holderSet, origin, chunkRadius, false);
-
-                                    if (result != null) {
-                                        BlockPos location = result.getFirst();
-                                        EyeOfEnderEntityJS eye = new EyeOfEnderEntityJS(parent, pLevel, parent.get(), pPlayer.getX(), pPlayer.getY(0.5), pPlayer.getZ());
-                                        eye.setItem($$3);
-                                        eye.signalTo(location);
-                                        pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, eye.position(), GameEvent.Context.of(pPlayer));
-                                        pLevel.addFreshEntity(eye);
-                                    } else {
-                                        return InteractionResult.CONSUME;
-                                    }
-                                } else {
-                                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Could not find registry for structure: " + structureId + " in method signalToStructure");
-                                    return InteractionResult.CONSUME;
-                                }
-                            }
-                            if (pPlayer instanceof ServerPlayer) {
-                                if (triggersCriteria) {
-                                    CriteriaTriggers.USED_ENDER_EYE.trigger((ServerPlayer) pPlayer, $$6);
-                                }
-                            }
-                            if (overrideSound) {
-                                pLevel.playSound(sPlayer, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), soundEvent, soundSource, soundVolume, soundPitch);
-                            } else {
-                                pLevel.playSound((Player) null, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), SoundEvents.ENDER_EYE_LAUNCH, SoundSource.NEUTRAL, 0.5F, 0.4F / (pLevel.getRandom().nextFloat() * 0.4F + 0.8F));
-                            }
-                            pLevel.levelEvent((Player) null, 1003, pPlayer.blockPosition(), 0);
-                            if (!pPlayer.getAbilities().instabuild) {
-                                $$3.shrink(1);
-                            }
-                            pPlayer.awardStat(Stats.ITEM_USED.get(this));
-                            pPlayer.swing(pHand, true);
-                            return InteractionResult.SUCCESS_SERVER;
-                        } else if ($$6 != null) {
-                            EyeOfEnderEntityJS $$7 = new EyeOfEnderEntityJS(parent, pLevel, parent.get(), pPlayer.getX(), pPlayer.getY(0.5), pPlayer.getZ());
-                            $$7.setItem($$3);
-                            $$7.signalTo($$6);
-                            pLevel.gameEvent(GameEvent.PROJECTILE_SHOOT, $$7.position(), GameEvent.Context.of(pPlayer));
-                            pLevel.addFreshEntity($$7);
-                            if (pPlayer instanceof ServerPlayer) {
-                                if (triggersCriteria) {
-                                    CriteriaTriggers.USED_ENDER_EYE.trigger((ServerPlayer) pPlayer, $$6);
-                                }
-                            }
-                            if (overrideSound) {
-                                pLevel.playSound(sPlayer, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), soundEvent, soundSource, soundVolume, soundPitch);
-                            } else {
-                                pLevel.playSound((Player) null, pPlayer.getX(), pPlayer.getY(), pPlayer.getZ(), SoundEvents.ENDER_EYE_LAUNCH, SoundSource.NEUTRAL, 0.5F, 0.4F / (pLevel.getRandom().nextFloat() * 0.4F + 0.8F));
-                            }
-                            pLevel.levelEvent((Player) null, 1003, pPlayer.blockPosition(), 0);
-                            if (!pPlayer.getAbilities().instabuild) {
-                                $$3.shrink(1);
-                            }
-                            pPlayer.awardStat(Stats.ITEM_USED.get(this));
-                            pPlayer.swing(pHand, true);
-                            return InteractionResult.SUCCESS_SERVER;
-                        }
-                    }
-
+                }
+                player.startUsingItem(hand);
+                if (!(level instanceof ServerLevel serverLevel)) {
                     return InteractionResult.CONSUME;
                 }
+                BlockPos target;
+                if (signalTo != null) {
+                    Object value = signalTo.apply(new ContextUtils.ItemUseContext(level, player, hand));
+                    if (!(value instanceof BlockPos position)) {
+                        return InteractionResult.CONSUME;
+                    }
+                    target = position;
+                } else if (structureTag != null) {
+                    TagKey<Structure> tag = TagKey.create(Registries.STRUCTURE, structureTag);
+                    target = serverLevel.findNearestMapStructure(tag, player.blockPosition(), chunkRadius, false);
+                } else if (structure != null) {
+                    var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+                    Optional<Holder.Reference<Structure>> holder = registry.get(ResourceKey.create(Registries.STRUCTURE, structure));
+                    if (holder.isEmpty()) {
+                        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Could not find registry for structure: " + structure + " in method signalToStructure");
+                        return InteractionResult.CONSUME;
+                    }
+                    HolderSet<Structure> holders = HolderSet.direct(holder.get());
+                    Pair<BlockPos, Holder<Structure>> result = serverLevel.getChunkSource().getGenerator()
+                            .findNearestMapStructure(serverLevel, holders, player.blockPosition(), chunkRadius, false);
+                    target = result == null ? null : result.getFirst();
+                } else {
+                    target = serverLevel.findNearestMapStructure(StructureTags.EYE_OF_ENDER_LOCATED, player.blockPosition(), 100, false);
+                }
+                if (target == null) {
+                    return InteractionResult.CONSUME;
+                }
+                EyeOfEnderEntityJS eye = new EyeOfEnderEntityJS(parent, level, parent.get(), player.getX(), player.getY(0.5), player.getZ());
+                eye.setItem(stack);
+                eye.signalTo(target);
+                level.gameEvent(GameEvent.PROJECTILE_SHOOT, eye.position(), GameEvent.Context.of(player));
+                level.addFreshEntity(eye);
+                if (triggersCriteria && player instanceof ServerPlayer serverPlayer) {
+                    CriteriaTriggers.USED_ENDER_EYE.trigger(serverPlayer, target);
+                }
+                if (overrideSound) {
+                    level.playSound(sPlayer, player.getX(), player.getY(), player.getZ(), soundEvent, soundSource, soundVolume, soundPitch);
+                } else {
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENDER_EYE_LAUNCH, SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
+                }
+                level.levelEvent(null, 1003, player.blockPosition(), 0);
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                player.awardStat(Stats.ITEM_USED.get(this));
+                player.swing(hand, true);
+                return InteractionResult.SUCCESS_SERVER;
             }
-
-
         };
     }
 }
-

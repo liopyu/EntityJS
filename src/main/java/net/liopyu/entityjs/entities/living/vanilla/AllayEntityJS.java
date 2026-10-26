@@ -1,9 +1,7 @@
 package net.liopyu.entityjs.entities.living.vanilla;
 
-import com.mojang.serialization.Dynamic;
 import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.kubejs.util.Cast;
-import dev.latvian.mods.kubejs.util.UtilsJS;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.builders.living.vanilla.AllayJSBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
@@ -17,7 +15,6 @@ import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.OverrideUtils;
 import net.liopyu.entityjs.util.EventHandlers;
-import net.liopyu.entityjs.util.ModKeybinds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,7 +23,6 @@ import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -42,10 +38,6 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.level.Level;
@@ -179,7 +171,7 @@ public class AllayEntityJS extends Allay implements IAnimatableJS {
     @Override
     protected Brain<Allay> makeBrain(Brain.Packed packedBrain) {
         Brain<Allay> brain;
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(getTypeId())) {
             final BuildBrainProviderEventJS<AllayEntityJS> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             Brain.Provider<Allay> provider = Cast.to(event.provide());
@@ -187,7 +179,7 @@ public class AllayEntityJS extends Allay implements IAnimatableJS {
         } else {
             brain = Cast.to(super.makeBrain(packedBrain));
         }
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(getTypeId())) {
             EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
         }
         return brain;
@@ -879,25 +871,27 @@ public class AllayEntityJS extends Allay implements IAnimatableJS {
 
 
     @Override
-    public boolean canAttack(@NotNull LivingEntity entity) {
-        if (builder.canAttack != null) {
-            final ContextUtils.LivingEntityContext context = new ContextUtils.LivingEntityContext(this, entity);
-            try {
-                Object obj = OverrideUtils.with(() -> super.canAttack(entity), () -> builder.canAttack.test(context));
-                if (obj instanceof Boolean) {
-                    return (boolean) obj && super.canAttack(entity);
-                } else {
-                    EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canAttack from entity: " + entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + super.canAttack(entity));
-                }
-            } catch (Exception e) {
-                EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName() + " builder for field: canAttack. Defaulting to " + super.canAttack(entity), e);
-            }
-        }
-        return super.canAttack(entity);
+    public boolean canAttack(LivingEntity entity) {
+        return LivingEntityOverrides.canAttack(this, builder, entity, () -> super.canAttack(entity));
     }
 
     @Override
-    public boolean canBeAffected(@NotNull MobEffectInstance effectInstance) {
+    protected float sanitizeScale(float scale) {
+        return LivingEntityOverrides.sanitizeScale(this, builder, () -> super.sanitizeScale(scale));
+    }
+
+    @Override
+    public float getSecondsToDisableBlocking() {
+        return LivingEntityOverrides.getSecondsToDisableBlocking(this, builder, super::getSecondsToDisableBlocking);
+    }
+
+    @Override
+    public boolean canTeleport(Level from, Level to) {
+        return LivingEntityOverrides.canTeleport(this, builder, from, to, () -> super.canTeleport(from, to));
+    }
+
+    @Override
+    public boolean canBeAffected(MobEffectInstance effectInstance) {
         if (builder.canBeAffected != null) {
             final ContextUtils.OnEffectContext context = new ContextUtils.OnEffectContext(effectInstance, this);
             try {
@@ -1391,13 +1385,6 @@ public class AllayEntityJS extends Allay implements IAnimatableJS {
     public void onRemovedFromLevel() {
         LivingEntityOverrides.onRemovedFromLevel(this, builder, super::onRemovedFromLevel);
     }
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
-        if (builder.lerpTo != null) {
-            final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
-            EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in lerpTo.");
-        }
-    }
 
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
@@ -1433,4 +1420,3 @@ public class AllayEntityJS extends Allay implements IAnimatableJS {
 
 
 }
-

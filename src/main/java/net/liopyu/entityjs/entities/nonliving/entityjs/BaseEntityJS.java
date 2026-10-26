@@ -88,14 +88,6 @@ public class BaseEntityJS extends Entity implements IAnimatableJSNL {
         return true;
     }
 
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
-        if (builder.lerpTo != null) {
-            final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
-            EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in " + entityName() + "builder for field: lerpTo.");
-        }
-    }
-
     @Override
     public void tick() {
         NonLivingEntityOverrides.tick(this, builder, super::tick);
@@ -363,6 +355,11 @@ public class BaseEntityJS extends Entity implements IAnimatableJSNL {
 
     }
 
+
+    @Override
+    public boolean canTeleport(Level from, Level to) {
+        return NonLivingEntityOverrides.canTeleport(this, builder, from, to, () -> super.canTeleport(from, to));
+    }
 
     @Override
     public boolean canFreeze() {

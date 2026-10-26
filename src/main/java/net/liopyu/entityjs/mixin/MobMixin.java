@@ -1,6 +1,10 @@
 package net.liopyu.entityjs.mixin;
 
+import dev.latvian.mods.rhino.util.RemapForJS;
+
 import net.liopyu.entityjs.builders.modification.ModifyMobBuilder;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSUtils;
 import net.liopyu.entityjs.util.overrides.CallbackUtils;
@@ -47,11 +51,13 @@ public class MobMixin implements MobAccessor {
     protected PathNavigation navigation;
 
     @Override
+    @RemapForJS("setNavigation")
     public void entityJs$setNavigation(PathNavigation nav) {
         this.navigation = nav;
     }
 
     @Override
+    @RemapForJS("setMoveControl")
     public void entityJs$setMoveControl(MoveControl control) {
         this.moveControl = control;
     }
@@ -89,25 +95,6 @@ public class MobMixin implements MobAccessor {
 
         var eventJS = getOrCreate(entityType, entityJs$getLivingEntity());
         entityJs$builder = eventJS.getBuilder();
-    }
-
-    @Inject(method = "canTakeItem", at = @At("RETURN"), remap = true, cancellable = true)
-    public void canTakeItem(ItemStack pItemstack, CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyMobBuilder builder) {
-            if (builder.canTakeItem != null) {
-                try {
-                    var context = new ContextUtils.EntityItemLevelContext(entityJs$getLivingEntity(), pItemstack, entityJs$getLivingEntity().level());
-                    Object obj = entityJs$withReturnFallback("canTakeItem", cir, () -> builder.canTakeItem.test(context));
-                    if (obj instanceof Boolean b) {
-                        cir.setReturnValue(b);
-                    } else {
-                        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for canTakeItem from entity: " + entityJs$entityName() + ". Value: " + obj + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
-                    }
-                } catch (Exception e) {
-                    EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Error in " + entityJs$entityName() + "builder for field: canTakeItem. ", e);
-                }
-            }
-        }
     }
 
     @Inject(method = "canPickUpLoot", at = @At("RETURN"), remap = true, cancellable = true)
@@ -286,13 +273,13 @@ public class MobMixin implements MobAccessor {
         }
     }
 
-    @Inject(method = "shouldDespawnInPeaceful", at = @At("RETURN"), remap = true, cancellable = true)
-    protected void shouldDespawnInPeaceful(CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder != null && entityJs$builder instanceof ModifyMobBuilder builder) {
-            if (builder.shouldDespawnInPeaceful == null) return;
-            cir.setReturnValue(builder.shouldDespawnInPeaceful);
-
+    @WrapOperation(method = "checkDespawn", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/EntityType;isAllowedInPeaceful()Z"), require = 1)
+    private boolean entityjs$isAllowedInPeaceful(EntityType<?> type, Operation<Boolean> original) {
+        if (entityJs$builder instanceof ModifyMobBuilder builder && builder.shouldDespawnInPeaceful != null) {
+            return !builder.shouldDespawnInPeaceful;
         }
+        return original.call(type);
     }
 
     @Inject(method = "isPersistenceRequired", at = @At("RETURN"), remap = true, cancellable = true)

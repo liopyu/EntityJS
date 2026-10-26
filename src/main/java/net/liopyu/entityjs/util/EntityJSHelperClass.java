@@ -66,8 +66,9 @@ public class EntityJSHelperClass {
         };
     }
 
-    public static net.minecraft.client.renderer.rendertype.RenderType convertToRenderType(Object input, Object defaultValue) {
-        return switch (input) {
+    @SuppressWarnings("unchecked")
+    public static <T> T convertToRenderType(Object input, Object defaultValue) {
+        return (T) switch (input) {
             case null -> (net.minecraft.client.renderer.rendertype.RenderType) defaultValue;
             case net.minecraft.client.renderer.rendertype.RenderType renderType -> renderType;
             case String string -> net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(Identifier.parse(string));

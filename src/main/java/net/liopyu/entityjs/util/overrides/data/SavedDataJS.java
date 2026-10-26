@@ -28,8 +28,42 @@ public class SavedDataJS extends SavedData {
     private static final SavedDataType<SavedDataJS> TYPE = new SavedDataType<>(Identifier.fromNamespaceAndPath(EntityJSMod.MOD_ID, "synced"), SavedDataJS::new, CODEC, DataFixTypes.LEVEL);
     private final Map<UUID, Map<String, Tag>> values = new HashMap<>();
     private final Map<UUID, Map<String, Integer>> types = new HashMap<>();
+    private final Set<String> migratedDimensions = new HashSet<>();
 
     public static SavedDataJS get(ServerLevel level) {
+        ServerLevel overworld = level.getServer().overworld();
+        SavedDataJS shared = getDimensionData(overworld);
+        List<ServerLevel> pending = new ArrayList<>();
+        for (ServerLevel source : level.getServer().getAllLevels()) {
+            if (source != overworld && !shared.migratedDimensions.contains(source.dimension().toString())) {
+                pending.add(source);
+            }
+        }
+        pending.sort(Comparator.comparing(source -> source.dimension().toString()));
+        for (ServerLevel source : pending) {
+            shared.mergeLegacy(getDimensionData(source));
+            shared.migratedDimensions.add(source.dimension().toString());
+            shared.setDirty();
+        }
+        return shared;
+    }
+
+    private void mergeLegacy(SavedDataJS legacy) {
+        for (var entity : legacy.values.entrySet()) {
+            Map<String, Tag> destination = values.computeIfAbsent(entity.getKey(), key -> new HashMap<>());
+            Map<String, Integer> legacyTypes = legacy.types.getOrDefault(entity.getKey(), Map.of());
+            for (var entry : entity.getValue().entrySet()) {
+                if (destination.containsKey(entry.getKey())) continue;
+                destination.put(entry.getKey(), entry.getValue().copy());
+                Integer type = legacyTypes.get(entry.getKey());
+                if (type != null) {
+                    types.computeIfAbsent(entity.getKey(), key -> new HashMap<>()).put(entry.getKey(), type);
+                }
+            }
+        }
+    }
+
+    private static SavedDataJS getDimensionData(ServerLevel level) {
         migrateLegacyFile(level);
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
@@ -55,6 +89,7 @@ public class SavedDataJS extends SavedData {
 
     private static SavedDataJS loadTag(CompoundTag tag) {
         SavedDataJS d = new SavedDataJS();
+        d.migratedDimensions.addAll(tag.getCompoundOrEmpty("migrated_dimensions").keySet());
         ListTag ents = tag.getListOrEmpty("entries");
         for (Tag t : ents) {
             CompoundTag c = (CompoundTag) t;
@@ -97,6 +132,9 @@ public class SavedDataJS extends SavedData {
             ents.add(c);
         }
         out.put("entries", ents);
+        CompoundTag migrations = new CompoundTag();
+        migratedDimensions.forEach(dimension -> migrations.putBoolean(dimension, true));
+        out.put("migrated_dimensions", migrations);
         return out;
     }
 

@@ -23,7 +23,6 @@ public class ModifyMobBuilder extends ModifyLivingEntityBuilder {
     public transient BooleanCallback<ContextUtils.EntityItemStackContext> canHoldItem;
     public transient Boolean shouldDespawnInPeaceful;
     public transient BooleanCallback<Mob> canPickUpLoot;
-    public transient BooleanCallback<ContextUtils.EntityItemLevelContext> canTakeItem;
     public transient Boolean isPersistenceRequired;
     public transient Function<Mob, Object> getAttackBoundingBox;
     public transient Object ambientSoundInterval;
@@ -35,25 +34,6 @@ public class ModifyMobBuilder extends ModifyLivingEntityBuilder {
 
     public ModifyMobBuilder(EntityType<?> entity) {
         super(entity);
-    }
-
-    @Info(value = """
-            Sets a predicate function to determine whether the entity can take an item.
-            The provided Predicate accepts a {@link ContextUtils.EntityItemLevelContext} parameter,
-            representing the context of the entity potentially taking an item.
-            
-            Example usage:
-            ```javascript
-            modifyBuilder.canTakeItem(context => {
-                // Define conditions for the entity to be able to take an item
-                // Use information about the EntityItemLevelContext provided by the context.
-                return // Some boolean condition indicating if the entity can take the item;
-            });
-            ```
-            """)
-    public ModifyMobBuilder canTakeItem(BooleanCallback<ContextUtils.EntityItemLevelContext> predicate) {
-        canTakeItem = predicate;
-        return this;
     }
 
     @Info(value = """  

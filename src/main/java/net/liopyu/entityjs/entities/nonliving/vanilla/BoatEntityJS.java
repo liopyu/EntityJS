@@ -163,13 +163,6 @@ public class BoatEntityJS extends Boat implements IAnimatableJSNL {
         return true;
     }
 
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
-        if (builder.lerpTo != null) {
-            final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
-            EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in " + entityName() + "builder for field: lerpTo.");
-        }
-    }
 
     @Override
     public void move(MoverType pType, Vec3 pPos) {
@@ -441,6 +434,11 @@ public class BoatEntityJS extends Boat implements IAnimatableJSNL {
         if (builder.setSwimSound == null) return super.getSwimSound();
         return Objects.requireNonNull(BuiltInRegistries.SOUND_EVENT.getValue((Identifier) builder.setSwimSound));
 
+    }
+
+    @Override
+    public boolean canTeleport(Level from, Level to) {
+        return NonLivingEntityOverrides.canTeleport(this, builder, from, to, () -> super.canTeleport(from, to));
     }
 
     @Override

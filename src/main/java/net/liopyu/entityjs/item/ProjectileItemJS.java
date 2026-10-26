@@ -31,11 +31,13 @@ public class ProjectileItemJS extends Item implements ProjectileItem {
     public Projectile asProjectile(Level level, Position position, ItemStack itemStack, Direction direction) {
         if (builder instanceof ProjectileAnimatableJSBuilder b) {
             var entity = new ProjectileAnimatableJS(b, b.get(), level);
+            entity.setItem(itemStack);
             entity.setPos(new Vec3(position.x(), position.y(), position.z()));
             return entity;
         } else if (builder instanceof ProjectileEntityBuilder<?> b) {
             var bu = (ProjectileEntityJSBuilder) b;
             var entity = new ProjectileEntityJS(bu, bu.get(), level);
+            entity.setItem(itemStack);
             entity.setPos(new Vec3(position.x(), position.y(), position.z()));
             return entity;
         }

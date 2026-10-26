@@ -578,7 +578,7 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
      * @param translationTicksLength The number of ticks it takes to transition between animations
      * @param predicate              The {@link IAnimationPredicateJS script-friendly} animation predicate
      */
-    public record AnimationControllerSupplier<E extends LivingEntity & IAnimatableJSCustom>(
+    public record AnimationControllerSupplier<E extends Entity & IAnimatableJSCustom>(
             String name,
             int translationTicksLength,
             IAnimationPredicateJS<E> predicate,
@@ -647,7 +647,7 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
      * that is easier to work with in js
      */
     @FunctionalInterface
-    public interface IAnimationPredicateJS<E extends LivingEntity & IAnimatableJSCustom> {
+    public interface IAnimationPredicateJS<E extends Entity & IAnimatableJSCustom> {
 
         @Info(value = "Determines if an animation should continue for a given AnimationEvent. Return true to continue the current animation", params = {
                 @Param(name = "event", value = "The AnimationEvent, provides values that can be used to determine if the animation should continue or not")
@@ -681,7 +681,7 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
      *
      * @param <E> The entity being animated in the event
      */
-    public static class AnimationEventJS<E extends LivingEntity & IAnimatableJSCustom> {
+    public static class AnimationEventJS<E extends Entity & IAnimatableJSCustom> {
         private final List<RawAnimation.Stage> animationList = new ObjectArrayList();
         private final AnimationTest<E> parent;
 
@@ -766,8 +766,8 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
 
         @Info(value = "Sets an animation to play an x amount of times")
         public PlayState thenPlayXTimes(String animationName, int times) {
-            for (int i = 0; i < times; ++i) {
-                parent.controller().setAnimation(RawAnimation.begin().then(animationName, i == times - 1 ? LoopType.DEFAULT : LoopType.PLAY_ONCE));
+            if (times > 0) {
+                parent.controller().setAnimation(RawAnimation.begin().thenPlayXTimes(animationName, times));
             }
             return PlayState.CONTINUE;
         }
@@ -775,6 +775,11 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
         @Info(value = "Adds an animation to the current animation list")
         public AnimationEventJS<E> then(String animationName, LoopType loopType) {
             this.animationList.add(new RawAnimation.Stage(animationName, loopType));
+            RawAnimation animation = RawAnimation.begin();
+            for (RawAnimation.Stage stage : animationList) {
+                animation.then(stage.animationName(), stage.loopType());
+            }
+            parent.controller().setAnimation(animation);
             return this;
         }
 
@@ -789,7 +794,7 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
         }
     }
 
-    public static class KeyFrameEventJS<E extends LivingEntity & IAnimatableJSCustom, B extends KeyFrameData> {
+    public static class KeyFrameEventJS<E extends Entity & IAnimatableJSCustom, B extends KeyFrameData> {
         @Info(value = "The entity this animation is being applied to.")
         public final E entity;
         @Info(value = "The current tick of the animation.")
@@ -809,11 +814,11 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
 
 
     @FunctionalInterface
-    public interface ISoundListenerJS<E extends LivingEntity & IAnimatableJSCustom> {
+    public interface ISoundListenerJS<E extends Entity & IAnimatableJSCustom> {
         void playSound(SoundKeyFrameEventJS<E> event);
     }
 
-    public static class SoundKeyFrameEventJS<E extends LivingEntity & IAnimatableJSCustom> extends KeyFrameEventJS<E, SoundKeyframeData> {
+    public static class SoundKeyFrameEventJS<E extends Entity & IAnimatableJSCustom> extends KeyFrameEventJS<E, SoundKeyframeData> {
         @Info(value = "Gets the sound id given by the Keyframe instruction from the animation. json")
         public final String sound;
 
@@ -824,11 +829,11 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
     }
 
     @FunctionalInterface
-    public interface IParticleListenerJS<E extends LivingEntity & IAnimatableJSCustom> {
+    public interface IParticleListenerJS<E extends Entity & IAnimatableJSCustom> {
         void summonParticle(ParticleKeyFrameEventJS<E> event);
     }
 
-    public static class ParticleKeyFrameEventJS<E extends LivingEntity & IAnimatableJSCustom> extends KeyFrameEventJS<E, ParticleKeyframeData> {
+    public static class ParticleKeyFrameEventJS<E extends Entity & IAnimatableJSCustom> extends KeyFrameEventJS<E, ParticleKeyframeData> {
         @Info(value = "Gets the effect id given by the Keyframe instruction from the animation.json")
         public final String effect;
         @Info(value = "Gets the locator string given by the Keyframe instruction from the animation.json")
@@ -845,11 +850,11 @@ public abstract class CustomEntityJSBuilder extends BuilderBase<EntityType<?>> {
     }
 
     @FunctionalInterface
-    public interface ICustomInstructionListenerJS<E extends LivingEntity & IAnimatableJSCustom> {
+    public interface ICustomInstructionListenerJS<E extends Entity & IAnimatableJSCustom> {
         void executeInstruction(CustomInstructionKeyframeEventJS<E> event);
     }
 
-    public static class CustomInstructionKeyframeEventJS<E extends LivingEntity & IAnimatableJSCustom> extends KeyFrameEventJS<E, CustomInstructionKeyframeData> {
+    public static class CustomInstructionKeyframeEventJS<E extends Entity & IAnimatableJSCustom> extends KeyFrameEventJS<E, CustomInstructionKeyframeData> {
         @Info(value = "A list of all the custom instructions. In Blockbench, each line in the custom instruction box is a separate instruction.")
         public final String instructions;
 

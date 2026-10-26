@@ -2,6 +2,7 @@ package net.liopyu.entityjs.entities.nonliving.entityjs;
 
 import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import net.liopyu.entityjs.mixin.AbstractArrowAccessor;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ArrowEntityBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ArrowEntityJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.BaseEntityBuilder;
@@ -57,7 +58,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     public ArrowEntityJS(ArrowEntityJSBuilder builder, EntityType<? extends AbstractArrow> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
         this.builder = builder;
-        this.setBaseDamage(builder.setBaseDamage);
+        super.setBaseDamage(builder.setBaseDamage + setDamageFunction());
         this.movementTracker = new EntityJSHelperClass.EntityMovementTracker();
         this.knockBack = builder.setKnockback;
     }
@@ -65,7 +66,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     public ArrowEntityJS(ArrowEntityJSBuilder builder, Level level, LivingEntity shooter, ItemStack stack, @Nullable ItemStack weapon) {
         super(builder.get(), shooter, level, stack, weapon);
         this.builder = builder;
-        this.setBaseDamage(builder.setBaseDamage);
+        super.setBaseDamage(builder.setBaseDamage + setDamageFunction());
         this.movementTracker = new EntityJSHelperClass.EntityMovementTracker();
         this.knockBack = builder.setKnockback;
     }
@@ -73,7 +74,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     public ArrowEntityJS(Level level, ArrowEntityJSBuilder builder) {
         super(builder.get(), level);
         this.builder = builder;
-        this.setBaseDamage(builder.setBaseDamage);
+        super.setBaseDamage(builder.setBaseDamage + setDamageFunction());
         this.movementTracker = new EntityJSHelperClass.EntityMovementTracker();
         this.knockBack = builder.setKnockback;
     }
@@ -195,7 +196,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     }
 
     public double getBaseDamage() {
-        return this.getBaseDamage();
+        return ((AbstractArrowAccessor) this).entityjs$getBaseDamage();
     }
 
     public void setKnockback(int pKnockback) {
@@ -218,14 +219,6 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
             EntityJSHelperClass.consumerCallback(builder.onHurt, context, "[EntityJS]: Error in " + entityName() + "builder for field: onHurt.");
         }
         return true;
-    }
-
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int posRotationIncrements) {
-        this.lerpPositionAndRotationStep(posRotationIncrements, x, y, z, yaw, pitch);
-        if (builder.lerpTo != null) {
-            final ContextUtils.LerpToContext context = new ContextUtils.LerpToContext(x, y, z, yaw, pitch, posRotationIncrements, this);
-            EntityJSHelperClass.consumerCallback(builder.lerpTo, context, "[EntityJS]: Error in " + entityName() + "builder for field: lerpTo.");
-        }
     }
 
     @Override
@@ -646,6 +639,11 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
 
     }
 
+
+    @Override
+    public boolean canTeleport(Level from, Level to) {
+        return NonLivingEntityOverrides.canTeleport(this, builder, from, to, () -> super.canTeleport(from, to));
+    }
 
     @Override
     public boolean canFreeze() {

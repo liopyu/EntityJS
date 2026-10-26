@@ -1,5 +1,7 @@
 package net.liopyu.entityjs.mixin;
 
+import dev.latvian.mods.rhino.util.RemapForJS;
+
 import com.mojang.logging.LogUtils;
 import dev.latvian.mods.kubejs.DevProperties;
 import dev.latvian.mods.kubejs.registry.BuilderBase;
@@ -78,6 +80,7 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
             ```
             """
     )
+    @RemapForJS("createCustom")
     public CustomEntityBuilder entityJs$createCustom(KubeIdentifier id, Class<? extends Entity> entityClass, Consumer<ModifyEntityBuilder> consumer) {
         return entityjs$createCustomResolved(id, entityClass, consumer);
     }
@@ -96,6 +99,7 @@ public class RegistryEventJSMixin<T> implements IRegistryJS {
             ```
             """
     )
+    @RemapForJS("createCustom")
     public CustomEntityBuilder entityJs$createCustom(KubeIdentifier id, String entityClassName, Consumer<ModifyEntityBuilder> consumer) {
         Class<? extends Entity> entityClass = entityjs$resolveEntityClass(id, entityClassName);
         if (entityClass == null) {

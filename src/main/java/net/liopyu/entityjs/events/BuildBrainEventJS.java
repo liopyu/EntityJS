@@ -6,7 +6,7 @@ import dev.latvian.mods.kubejs.event.KubeEvent;
 import net.liopyu.entityjs.util.ai.Behaviors;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.Brain;
-import net.minecraft.world.entity.ai.behavior.Behavior;
+
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.schedule.Activity;
 
@@ -23,25 +23,25 @@ public class BuildBrainEventJS<T extends LivingEntity> implements KubeEvent {
         this.base = base;
     }
 
-    public void coreActivity(int i, List<Behavior<? super LivingEntity>> behaviors) {
+    public void coreActivity(int i, List<BehaviorControl<? super LivingEntity>> behaviors) {
         addActivityInternal(Activity.CORE, i, behaviors);
         base.setCoreActivities(Set.of(Activity.CORE));
     }
 
-    public void idleActivity(int i, List<Behavior<? super LivingEntity>> behaviors) {
+    public void idleActivity(int i, List<BehaviorControl<? super LivingEntity>> behaviors) {
         addActivityInternal(Activity.IDLE, i, behaviors);
         base.setDefaultActivity(Activity.IDLE);
     }
 
-    public void addActivity(Activity activity, int i, List<Behavior<? super LivingEntity>> behaviors) {
+    public void addActivity(Activity activity, int i, List<BehaviorControl<? super LivingEntity>> behaviors) {
         addActivityInternal(activity, i, behaviors);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private void addActivityInternal(Activity activity, int priority, List<Behavior<? super LivingEntity>> behaviors) {
+    private void addActivityInternal(Activity activity, int priority, List<BehaviorControl<? super LivingEntity>> behaviors) {
         ImmutableList.Builder<Pair<Integer, ? extends BehaviorControl<? super T>>> entries = ImmutableList.builder();
-        for (Behavior<? super LivingEntity> behavior : behaviors) {
-            entries.add(Pair.of(priority, (BehaviorControl<? super T>) (BehaviorControl) behavior));
+        for (BehaviorControl<? super LivingEntity> behavior : behaviors) {
+            entries.add(Pair.of(priority++, (BehaviorControl<? super T>) (BehaviorControl) behavior));
         }
         base.addActivity(activity, entries.build(), Set.of(), Set.of());
     }

@@ -89,6 +89,10 @@ public class AttributeCreationEventJS implements KubeEvent {
                 @Param(name = "value", value = "Default value for the attribute")
         })
         public void add(Attribute attribute, int value) {
+            add(attribute, (double) value);
+        }
+
+        public void add(Attribute attribute, double value) {
             builder.add(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute), value);
         }
     }

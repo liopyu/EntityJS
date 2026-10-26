@@ -1,6 +1,9 @@
 package net.liopyu.entityjs.events;
 
 import dev.latvian.mods.kubejs.script.ConsoleJS;
+import dev.latvian.mods.rhino.Context;
+import dev.latvian.mods.rhino.util.HideFromJS;
+import dev.latvian.mods.rhino.util.RemapForJS;
 import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.kubejs.typings.Param;
 import dev.latvian.mods.kubejs.util.Cast;
@@ -186,6 +189,12 @@ public class AddGoalSelectorsEventJS<T extends Mob> extends GoalEventJS<T> {
             @Param(name = "speedModifier", value = "Sets the speed at which the mob should try to move"),
             @Param(name = "partnerClass", value = "The class of animal that this entity breeds with, may be null to specify it be the same class as this entity")
     })
+    @RemapForJS("breed")
+    public void breedFromJS(Context context, int priority, double speedModifier, @Nullable Object partnerClass) {
+        breed(priority, speedModifier, partnerClass == null ? null : ((Class<?>) context.classOf(partnerClass)).asSubclass(Animal.class));
+    }
+
+    @HideFromJS
     public void breed(int priority, double speedModifier, @Nullable Class<? extends Animal> partnerClass) {
         if (isAnimal) {
             selector.addGoal(priority, new BreedGoal((Animal) mob, speedModifier, partnerClass != null ? partnerClass : Cast.to(mob.getClass())));

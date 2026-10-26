@@ -4,20 +4,29 @@
   "package": "net.liopyu.entityjs.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractArrowAccessor",
     "AnimationControllerMixin",
+    "ConsumableMixin",
     "EntityAttributeCreationEventMixin",
     "EntityMixin",
     "KubeJSCommandsMixin",
     "LivingEntityMixin",
     "MobMixin",
     "PathfinderMobMixin",
+    "PlayerMixin",
     "ProjectileMixin",
     "RegistryEventJSMixin",
-    "ServerScriptManagerMixin"
+    "ServerLevelMixin",
+    "ServerScriptManagerMixin",
+    "VibrationSystemUserMixin"
   ],
   "client": [
+    "ClientLevelMixin",
     "EntityRenderersAccessor",
     "EntityRendererMixin",
-    "LivingEntityRendererMixin"
+    "LivingEntityRendererMixin",
+    "RenderTypeAccessor",
+    "RenderSetupAccessor",
+    "RenderTextureBindingAccessor"
   ]
 }

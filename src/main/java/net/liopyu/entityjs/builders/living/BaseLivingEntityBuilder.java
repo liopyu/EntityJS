@@ -77,7 +77,7 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
     public transient BooleanCallback<LivingEntity> isAffectedByFluids;
     public transient boolean isAlwaysExperienceDropper;
     public transient BooleanCallback<LivingEntity> isImmobile;
-    public transient Consumer<ContextUtils.LerpToContext> lerpTo;
+    public transient Consumer<ContextUtils.MoveOrInterpolateToContext> moveOrInterpolateTo;
     public transient Function<LivingEntity, Object> setBlockJumpFactor;
     public transient Function<LivingEntity, Object> blockSpeedFactor;
     public transient Float setSoundVolume;
@@ -141,15 +141,13 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
     public transient Consumer<LivingEntity> onLeaveCombat;
     public transient BooleanCallback<LivingEntity> isAffectedByPotions;
     public transient BooleanCallback<LivingEntity> isAttackable;
-    public transient BooleanCallback<ContextUtils.EntityItemLevelContext> canTakeItem;
+    public transient BooleanCallback<ContextUtils.EntityItemLevelContext> canEquipWithDispenser;
     public transient BooleanCallback<LivingEntity> isSleeping;
     public transient Consumer<ContextUtils.EntityBlockPosContext> onStartSleeping;
     public transient Consumer<LivingEntity> onStopSleeping;
-    public transient Consumer<ContextUtils.FoodItemLevelContext> eat;
-    public transient BooleanCallback<ContextUtils.PlayerEntityContext> shouldRiderFaceForward;
     public transient BooleanCallback<LivingEntity> canFreeze;
     public transient BooleanCallback<LivingEntity> isCurrentlyGlowing;
-    public transient BooleanCallback<LivingEntity> canDisableShield;
+    public transient Function<LivingEntity, Object> secondsToDisableBlocking;
     public transient Function<LivingEntity, Object> setMaxFallDistance;
     public transient Consumer<ContextUtils.MobInteractContext> onInteract;
     public transient Consumer<LivingEntity> onClientRemoval;
@@ -161,7 +159,7 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
     public transient BooleanCallback<LivingEntity> showVehicleHealth;
     public transient Consumer<ContextUtils.ThunderHitContext> thunderHit;
     public transient BooleanCallback<ContextUtils.DamageContext> isInvulnerableTo;
-    public transient BooleanCallback<ContextUtils.ChangeDimensionsContext> canChangeDimensions;
+    public transient BooleanCallback<ContextUtils.TeleportContext> canTeleport;
     public transient Function<ContextUtils.CalculateFallDamageContext, Object> calculateFallDamage;
     public transient BooleanCallback<ContextUtils.MayInteractContext> mayInteract;
     public transient BooleanCallback<ContextUtils.CanTrampleContext> canTrample;
@@ -753,25 +751,23 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
     }
 
     @Info(value = """
-            Sets a consumer to handle custom lerping logic for the living entity.
-            
-            @param lerpTo The consumer to handle the custom lerping logic.
-            
-            The consumer should take a LerpToContext as a parameter, providing information about the lerping operation, including the target position, yaw, pitch, increment count, teleport flag, and the entity itself.
-            
+            Runs before Minecraft moves the entity or updates its interpolation target.
+            The context contains entity and Optional position (Vec3), yaw, and pitch values.
+            An empty Optional means that component was not supplied by this movement update.
+            All moveOrInterpolateTo overloads invoke this callback once. Vanilla movement runs
+            unless context.cancel() is called; EntityJSUtils.superCall() runs vanilla once immediately.
+
             Example usage:
             ```javascript
-            baseLivingEntityBuilder.lerpTo(context => {
-                // Custom lerping logic for the living entity
-                let { x, y, z, yaw, pitch, posRotationIncrements, teleport, entity } = context;
-                // Perform custom lerping operations using the provided context
-                // For example, you can smoothly move the entity from its current position to the target position
-                entity.setPositionAndRotation(x, y, z, yaw, pitch);
-            });
+            entityBuilder.moveOrInterpolateTo(context => {
+                if (context.position.isPresent()) {
+                    const target = context.position.get()
+                }
+            })
             ```
             """)
-    public BaseLivingEntityBuilder<T> lerpTo(Consumer<ContextUtils.LerpToContext> lerpTo) {
-        this.lerpTo = lerpTo;
+    public BaseLivingEntityBuilder<T> moveOrInterpolateTo(Consumer<ContextUtils.MoveOrInterpolateToContext> moveOrInterpolateTo) {
+        this.moveOrInterpolateTo = moveOrInterpolateTo;
         return this;
     }
 
@@ -1856,7 +1852,7 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
             this.eatingSound = (Identifier) sound;
         } else {
             EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid value for eatingSound. Value: " + sound + ". Must be a Identifier or String. Example: \"minecraft:entity.zombie.ambient\"");
-            this.eatingSound = Identifier.parse("minecraft:entity/zombie/ambient");
+            this.eatingSound = sound;
         }
         return this;
     }
@@ -2157,21 +2153,17 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
 
 
     @Info(value = """
-            Sets a predicate function to determine whether the entity can take an item.
-            The provided Predicate accepts a {@link ContextUtils.EntityItemLevelContext} parameter,
-            representing the context of the entity potentially taking an item.
+            Sets an additional stack-aware filter for dispenser equipment.
             
             Example usage:
             ```javascript
-            entityBuilder.canTakeItem(context => {
-                // Define conditions for the entity to be able to take an item
-                // Use information about the EntityItemLevelContext provided by the context.
-                return // Some boolean condition indicating if the entity can take the item;
+            entityBuilder.canEquipWithDispenser(context => {
+                return context.itemStack.id == 'minecraft:diamond_helmet';
             });
             ```
             """)
-    public BaseLivingEntityBuilder<T> canTakeItem(BooleanCallback<ContextUtils.EntityItemLevelContext> predicate) {
-        canTakeItem = predicate;
+    public BaseLivingEntityBuilder<T> canEquipWithDispenser(BooleanCallback<ContextUtils.EntityItemLevelContext> predicate) {
+        canEquipWithDispenser = predicate;
         return this;
     }
 
@@ -2235,45 +2227,6 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
 
 
     @Info(value = """
-            Sets a callback function to be executed when the entity performs an eating action.
-            The provided Consumer accepts a {@link ContextUtils.FoodItemLevelContext} parameter,
-            representing the context of the entity's interaction with a specific item during eating.
-            
-            Example usage:
-            ```javascript
-            entityBuilder.eat(context => {
-                // Custom logic to handle the entity's eating action
-                // Access information about the item being consumed using the provided context.
-            });
-            ```
-            """)
-    public BaseLivingEntityBuilder<T> eat(Consumer<ContextUtils.FoodItemLevelContext> function) {
-        eat = function;
-        return this;
-    }
-
-
-    @Info(value = """
-            Sets a predicate function to determine whether the rider of the entity should face forward.
-            The provided Predicate accepts a {@link ContextUtils.PlayerEntityContext} parameter,
-            representing the context of the player entity riding the main entity.
-            
-            Example usage:
-            ```javascript
-            entityBuilder.shouldRiderFaceForward(context => {
-                // Define the conditions for the rider to face forward
-                // Use information about the player entity provided by the context.
-                return true //someBoolean;
-            });
-            ```
-            """)
-    public BaseLivingEntityBuilder<T> shouldRiderFaceForward(BooleanCallback<ContextUtils.PlayerEntityContext> predicate) {
-        shouldRiderFaceForward = predicate;
-        return this;
-    }
-
-
-    @Info(value = """
             Sets a predicate function to determine whether the entity can undergo freezing.
             The provided Predicate accepts a {@link LivingEntity} parameter,
             representing the entity that may be subjected to freezing.
@@ -2315,20 +2268,16 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
 
 
     @Info(value = """
-            Sets a function to determine whether the entity can disable its target's shield.
-            The provided Predicate accepts a {@link LivingEntity} parameter.
+            Sets the number of seconds this entity disables blocking for.
+            Return 0 to leave blocking enabled.
             
             Example usage:
             ```javascript
-            entityBuilder.canDisableShield(entity => {
-                // Define the conditions to check if the entity can disable its shield
-                // Use information about the LivingEntity provided by the context.
-                return true;
-            });
+            entityBuilder.secondsToDisableBlocking(entity => 2.5);
             ```
             """)
-    public BaseLivingEntityBuilder<T> canDisableShield(BooleanCallback<LivingEntity> predicate) {
-        canDisableShield = predicate;
+    public BaseLivingEntityBuilder<T> secondsToDisableBlocking(Function<LivingEntity, Object> seconds) {
+        secondsToDisableBlocking = seconds;
         return this;
     }
 
@@ -2529,22 +2478,19 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
 
 
     @Info(value = """
-            Sets a predicate function to determine whether the entity can change dimensions.
-            The provided Predicate accepts a {@link ContextUtils.ChangeDimensionContext} parameter,
-            representing the entity that may attempt to change dimensions.
+            Sets a predicate function to determine whether the entity can teleport between levels.
+            The context provides the entity, source level, and destination level in that order.
             
             Example usage:
             ```javascript
-            entityBuilder.canChangeDimensions(ctx => {
-                const { to, from, entity } = ctx
-                // Define the conditions for the entity to be able to change dimensions
-                // Use information about the LivingEntity provided by the context.
-                return false // Some boolean condition indicating if the entity can change dimensions;
+            entityBuilder.canTeleport(ctx => {
+                const { entity, from, to } = ctx;
+                return true;
             });
             ```
             """)
-    public BaseLivingEntityBuilder<T> canChangeDimensions(BooleanCallback<ContextUtils.ChangeDimensionsContext> supplier) {
-        canChangeDimensions = supplier;
+    public BaseLivingEntityBuilder<T> canTeleport(BooleanCallback<ContextUtils.TeleportContext> supplier) {
+        canTeleport = supplier;
         return this;
     }
 
@@ -2978,8 +2924,8 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
 
         @Info(value = "Sets an animation to play an x amount of times")
         public PlayState thenPlayXTimes(String animationName, int times) {
-            for (int i = 0; i < times; ++i) {
-                parent.controller().setAnimation(RawAnimation.begin().then(animationName, i == times - 1 ? LoopType.DEFAULT : LoopType.PLAY_ONCE));
+            if (times > 0) {
+                parent.controller().setAnimation(RawAnimation.begin().thenPlayXTimes(animationName, times));
             }
             return PlayState.CONTINUE;
         }
@@ -2987,6 +2933,11 @@ public abstract class BaseLivingEntityBuilder<T extends LivingEntity & IAnimatab
         @Info(value = "Adds an animation to the current animation list")
         public AnimationEventJS<E> then(String animationName, LoopType loopType) {
             this.animationList.add(new RawAnimation.Stage(animationName, loopType));
+            RawAnimation animation = RawAnimation.begin();
+            for (RawAnimation.Stage stage : animationList) {
+                animation.then(stage.animationName(), stage.loopType());
+            }
+            parent.controller().setAnimation(animation);
             return this;
         }
 

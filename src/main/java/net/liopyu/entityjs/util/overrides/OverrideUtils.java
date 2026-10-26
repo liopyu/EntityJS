@@ -1,6 +1,7 @@
 package net.liopyu.entityjs.util.overrides;
 
 import net.liopyu.entityjs.util.EntityJSHelperClass;
+import dev.latvian.mods.rhino.util.HideFromJS;
 
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -23,6 +24,18 @@ public final class OverrideUtils {
     public static boolean isCallingFallback() {
         Integer depth = FALLBACK_DEPTH.get();
         return depth != null && depth > 0;
+    }
+
+    @HideFromJS
+    public static void runWithoutFallback(Runnable action) {
+        Integer depth = FALLBACK_DEPTH.get();
+        FALLBACK_DEPTH.remove();
+        try {
+            action.run();
+        } finally {
+            if (depth == null) FALLBACK_DEPTH.remove();
+            else FALLBACK_DEPTH.set(depth);
+        }
     }
 
     public static <T> T with(Supplier<Object> fallback, Supplier<T> callback) {

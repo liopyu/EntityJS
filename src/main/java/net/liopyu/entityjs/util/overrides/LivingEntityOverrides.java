@@ -7,12 +7,18 @@ import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.OverrideUtils;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class LivingEntityOverrides {
     private LivingEntityOverrides() {
@@ -100,6 +106,54 @@ public final class LivingEntityOverrides {
         return booleanOverride(entity, builder == null ? null : builder.showVehicleHealth, "showVehicleHealth", fallback);
     }
 
+    public static <T extends LivingEntity & IAnimatableJS> boolean canAttack(T entity, BaseLivingEntityBuilder<T> builder, LivingEntity target, BooleanSupplier fallback) {
+        boolean result = fallback.getAsBoolean();
+        if (!result || builder == null) {
+            return result;
+        }
+
+        if (builder.canAttack != null) {
+            var context = new ContextUtils.LivingEntityContext(entity, target);
+            result = booleanFilter(entity, builder.canAttack, context, "canAttack", result);
+        }
+        if (result && builder.canAttackType != null) {
+            var context = new ContextUtils.EntityTypeEntityContext(entity, target.getType());
+            result = booleanFilter(entity, builder.canAttackType, context, "canAttackType", result);
+        }
+        return result;
+    }
+
+    public static <T extends LivingEntity & IAnimatableJS> float sanitizeScale(T entity, BaseLivingEntityBuilder<T> builder, Supplier<Float> fallback) {
+        return floatOverride(entity, builder == null ? null : builder.scale, "scale", fallback);
+    }
+
+    public static <T extends LivingEntity & IAnimatableJS> float getSecondsToDisableBlocking(T entity, BaseLivingEntityBuilder<T> builder, Supplier<Float> fallback) {
+        return floatOverride(entity, builder == null ? null : builder.secondsToDisableBlocking, "secondsToDisableBlocking", fallback);
+    }
+
+    public static <T extends LivingEntity & IAnimatableJS> boolean canTeleport(T entity, BaseLivingEntityBuilder<T> builder, Level from, Level to, BooleanSupplier fallback) {
+        boolean result = fallback.getAsBoolean();
+        if (!result || builder == null || builder.canTeleport == null) {
+            return result;
+        }
+
+        var context = new ContextUtils.TeleportContext(entity, from, to);
+        return booleanFilter(entity, builder.canTeleport, context, "canTeleport", result);
+    }
+
+    public static SoundEvent resolveEatingSound(LivingEntity entity, Object configuredSound, SoundEvent fallback) {
+        if (!(configuredSound instanceof Identifier soundId)) {
+            return fallback;
+        }
+
+        SoundEvent sound = BuiltInRegistries.SOUND_EVENT.getValue(soundId);
+        if (sound != null) {
+            return sound;
+        }
+        EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Unknown eatingSound from entity: " + entityName(entity) + ". Value: " + soundId + ". Defaulting to the item's consumable sound.");
+        return fallback;
+    }
+
     public static boolean isPushable(BaseLivingEntityBuilder<?> builder) {
         return builder != null && builder.isPushable;
     }
@@ -141,6 +195,39 @@ public final class LivingEntityOverrides {
             EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName(entity) + " builder for field: " + fieldName + ". Defaulting to " + fallback.getAsBoolean(), e);
             return fallback.getAsBoolean();
         }
+    }
+
+    private static <T extends LivingEntity & IAnimatableJS, C> boolean booleanFilter(T entity, BooleanCallback<C> callback, C context, String fieldName, boolean fallback) {
+        try {
+            Object result = OverrideUtils.with(() -> fallback, () -> callback.test(context));
+            Object converted = EntityJSHelperClass.convertObjectToDesired(result, "boolean");
+            if (converted instanceof Boolean bool) {
+                return fallback && bool;
+            }
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for " + fieldName + " from entity: " + entityName(entity) + ". Value: " + result + ". Must be a boolean. Defaulting to " + fallback);
+        } catch (Exception e) {
+            EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName(entity) + " builder for field: " + fieldName + ". Defaulting to " + fallback, e);
+        }
+        return fallback;
+    }
+
+    private static <T extends LivingEntity & IAnimatableJS> float floatOverride(T entity, Function<LivingEntity, Object> callback, String fieldName, Supplier<Float> fallback) {
+        float fallbackValue = fallback.get();
+        if (callback == null) {
+            return fallbackValue;
+        }
+
+        try {
+            Object result = OverrideUtils.with(() -> fallbackValue, () -> callback.apply(entity));
+            Object converted = EntityJSHelperClass.convertObjectToDesired(result, "float");
+            if (converted instanceof Float value) {
+                return value;
+            }
+            EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for " + fieldName + " from entity: " + entityName(entity) + ". Value: " + result + ". Must be a float. Defaulting to " + fallbackValue);
+        } catch (Exception e) {
+            EntityJSHelperClass.logErrorMessageOnceCatchable("[EntityJS]: Exception in " + entityName(entity) + " builder for field: " + fieldName + ". Defaulting to " + fallbackValue, e);
+        }
+        return fallbackValue;
     }
 
     private static String entityName(Entity entity) {
