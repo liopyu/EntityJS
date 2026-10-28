@@ -473,7 +473,7 @@ public class ArrowEntityJS extends AbstractArrow implements IArrowEntityJS {
     @Override
     public void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
-        this.setBaseDamage(input.getDoubleOr("damage", builder.setBaseDamage));
+        super.setBaseDamage(input.getDoubleOr("damage", builder.setBaseDamage));
     }
 
     @Override

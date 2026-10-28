@@ -6,6 +6,7 @@ plugins {
 
 val rhinoVersion: String by project
 val kubejsVersion: String by project
+val batVersion: String by project
 
 almostgradle.setup {
     javaVersion = 25
@@ -68,7 +69,7 @@ dependencies {
     }
 
 
-    runtimeOnly("dev.latvian.mods:better-advanced-tooltips:2601.1.0-build.9")
+    runtimeOnly("dev.latvian.mods:better-advanced-tooltips:$batVersion")
 
     api("curse.maven:geckolib-388172:7913641")
 }
