@@ -93,6 +93,7 @@ public class ProjectileItemBuilder extends ItemBuilder {
                             }
                             return InteractionResultHolder.sidedSuccess($$3, false);
                         }
+                        return InteractionResultHolder.fail($$3);
                     }
                     return InteractionResultHolder.sidedSuccess($$3, true);
                 }

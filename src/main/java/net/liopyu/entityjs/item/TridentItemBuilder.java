@@ -111,7 +111,7 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
                                     sound = riptide1Sound;
                                 } else sound = throwSound;
                                 if (!p_43395_.isClientSide) {
-                                    p_43394_.hurtAndBreak(1, player, LivingEntity.getSlotForHand(p_43396_.getUsedItemHand()));
+                                    var equipmentSlot = LivingEntity.getSlotForHand(p_43396_.getUsedItemHand());
                                     if (f == 0.0F) {
                                         float pZ = projectileZ;
                                         float pVelocity = projectileVelocity;
@@ -121,12 +121,21 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
                                         if (player.hasInfiniteMaterials()) {
                                             throwntrident.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
                                         }
-                                        if (p_43395_.addFreshEntity(throwntrident)){
+                                        if (p_43395_.addFreshEntity(throwntrident)) {
                                             p_43395_.playSound(null, throwntrident, sound.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
+                                            int damageBefore = p_43394_.getDamageValue();
+                                            p_43394_.hurtAndBreak(1, player, equipmentSlot);
+                                            int durabilityUsed = p_43394_.getDamageValue() - damageBefore;
+                                            ItemStack pickupStack = throwntrident.getPickupItemStackOrigin();
+                                            if (durabilityUsed > 0 && pickupStack.is(p_43394_.getItem()) && pickupStack.isDamageableItem()) {
+                                                pickupStack.setDamageValue(pickupStack.getDamageValue() + durabilityUsed);
+                                            }
                                             if (!player.hasInfiniteMaterials()) {
                                                 player.getInventory().removeItem(p_43394_);
                                             }
                                         }
+                                    } else {
+                                        p_43394_.hurtAndBreak(1, player, equipmentSlot);
                                     }
                                 }
 
