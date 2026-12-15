@@ -43,7 +43,7 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
         this.riptide1Sound = SoundEvents.TRIDENT_RIPTIDE_1;
         this.riptide2Sound = SoundEvents.TRIDENT_RIPTIDE_2;
         this.riptide3Sound = SoundEvents.TRIDENT_RIPTIDE_3;
-        this.use = (p, l, h) -> true;
+        this.kjs$getOrCreateBehavior().use = (p, l, h) -> true;
         this.maxStackSize = 1;
         this.useAnimation(UseAnim.SPEAR);
         var tag = ItemTags.DURABILITY_ENCHANTABLE.location();
@@ -90,8 +90,8 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
 
             @Override
             public void releaseUsing(ItemStack p_43394_, Level p_43395_, LivingEntity p_43396_, int p_43397_) {
-                if (releaseUsing != null) {
-                    releaseUsing.releaseUsing(p_43394_, p_43395_, p_43396_, p_43397_);
+                if (kjs$getOrCreateBehavior().releaseUsing != null) {
+                    kjs$getOrCreateBehavior().releaseUsing.releaseUsing(p_43394_, p_43395_, p_43396_, p_43397_);
                 }
                 if (p_43396_ instanceof Player player) {
                     int i = this.getUseDuration(p_43394_, p_43396_) - p_43397_;
@@ -121,12 +121,11 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
                                         if (player.hasInfiniteMaterials()) {
                                             throwntrident.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
                                         }
-
-                                        p_43395_.addFreshEntity(throwntrident);
-
-                                        p_43395_.playSound(null, throwntrident, sound.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
-                                        if (!player.hasInfiniteMaterials()) {
-                                            player.getInventory().removeItem(p_43394_);
+                                        if (p_43395_.addFreshEntity(throwntrident)){
+                                            p_43395_.playSound(null, throwntrident, sound.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
+                                            if (!player.hasInfiniteMaterials()) {
+                                                player.getInventory().removeItem(p_43394_);
+                                            }
                                         }
                                     }
                                 }
@@ -162,8 +161,8 @@ public class TridentItemBuilder extends ProjectileItemBuilder {
 
             @Override
             public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand p_43407_) {
-                if (use != null) {
-                    if (use.use(pLevel, pPlayer, p_43407_)) {
+                if (kjs$getOrCreateBehavior().use != null) {
+                    if (kjs$getOrCreateBehavior().use.use(pLevel, pPlayer, p_43407_)) {
                         ItemUtils.startUsingInstantly(pLevel, pPlayer, p_43407_);
                     }
                 }

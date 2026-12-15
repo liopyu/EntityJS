@@ -1,5 +1,7 @@
 package net.liopyu.entityjs.mixin;
 
+import dev.latvian.mods.rhino.util.RemapForJS;
+
 import com.mojang.serialization.Dynamic;
 import dev.latvian.mods.kubejs.typings.Info;
 import dev.latvian.mods.kubejs.util.Cast;
@@ -115,6 +117,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS {
             Calls a triggerable animation to be played anywhere.
             """)
     @Override
+    @RemapForJS("triggerAnimation")
     public void entityJs$triggerAnimation(String controllerName, String animName) {
         if (this.entityJs$getAnimatableEntity() != null) {
             this.entityJs$getAnimatableEntity().triggerAnim(controllerName, animName);
@@ -125,6 +128,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS {
     private WrappedAnimatableEntity entityJs$animatableEntity;
 
     @Unique
+    @RemapForJS("getAnimatableEntity")
     public WrappedAnimatableEntity entityJs$getAnimatableEntity() {
         return this.entityJs$animatableEntity;
     }
@@ -397,22 +401,6 @@ public abstract class LivingEntityMixin implements ILivingEntityJS {
         }
     }
 
-    @Inject(method = "isAlliedTo(Lnet/minecraft/world/entity/Entity;)Z", at = @At("RETURN"), remap = true, cancellable = true)
-    private void entityjs$isAlliedTo(Entity pEntity, CallbackInfoReturnable<Boolean> cir) {
-        if (entityJs$builder instanceof ModifyLivingEntityBuilder builder
-                && builder.isAlliedTo != null) {
-            final ContextUtils.LineOfSightContext context =
-                    new ContextUtils.LineOfSightContext(pEntity, entityJs$getLivingEntity());
-
-            Object result = entityJs$withReturnFallback("isAlliedTo", cir, () -> builder.isAlliedTo.test(context));
-
-            if (result instanceof Boolean value) {
-                cir.setReturnValue(value);
-            } else {
-                EntityJSHelperClass.logErrorMessageOnce("[EntityJS]: Invalid return value for isAlliedTo from entity: " + entityJs$entityName() + ". Value: " + result + ". Must be a boolean. Defaulting to " + cir.getReturnValue());
-            }
-        }
-    }
 
     @Inject(method = "isAlwaysExperienceDropper", at = @At("RETURN"), remap = true, cancellable = true)
     private void entityjs$isAlwaysExperienceDropper(CallbackInfoReturnable<Boolean> cir) {

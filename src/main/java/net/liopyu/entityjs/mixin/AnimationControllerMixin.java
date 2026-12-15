@@ -1,5 +1,7 @@
 package net.liopyu.entityjs.mixin;
 
+import dev.latvian.mods.rhino.util.RemapForJS;
+
 import net.liopyu.entityjs.util.implementation.IAnimationControllerJS;
 import net.liopyu.entityjs.util.overrides.CallbackInvoker;
 import org.spongepowered.asm.mixin.Final;
@@ -63,11 +65,10 @@ public class AnimationControllerMixin<T extends GeoAnimatable> implements IAnima
         this.entityJs$currentAnimationTick = this.entityJs$adjustTick(seekTime);
     }
 
+    @RemapForJS("getCurrentAnimationTick")
     public double entityJs$getCurrentAnimationTick() {
         return this.entityJs$currentAnimationTick;
     }
 
 
 }
-
-

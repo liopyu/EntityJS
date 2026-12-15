@@ -1,13 +1,16 @@
 package net.liopyu.entityjs.probe;
 
+import dev.latvian.mods.kubejs.plugin.builtin.wrapper.JavaWrapper;
 import dev.latvian.mods.kubejs.registry.RegistryKubeEvent;
 import dev.latvian.mods.kubejs.util.KubeResourceLocation;
 import moe.wolfgirl.probejs.plugin.ProbeJSPlugin;
+import moe.wolfgirl.probejs.plugin.Priority;
 import moe.wolfgirl.probejs.java.ClassRegistry;
 import moe.wolfgirl.probejs.java.members.ClassInfo;
 import moe.wolfgirl.probejs.typescript.ClassPath;
 import moe.wolfgirl.probejs.typescript.Documents;
 import moe.wolfgirl.probejs.typescript.base.DocumentRegistrar;
+import moe.wolfgirl.probejs.typescript.document.ClassDecl;
 import moe.wolfgirl.probejs.typescript.document.Members;
 import moe.wolfgirl.probejs.typescript.document.TypeDecl;
 import moe.wolfgirl.probejs.typescript.document.Types;
@@ -73,6 +76,8 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
     private static final NamespacedType MODIFY_BUILDER_FOR_ENTITY = Types.namespaced(ENTITYJS_TYPES, "ModifyBuilderForEntity");
     private static final NamespacedType MODIFY_BUILDER_FOR_ENTITY_CLASS = Types.namespaced(ENTITYJS_TYPES, "ModifyBuilderForEntityClass");
     private static final NamespacedType MODIFY_BUILDER_FOR_ENTITY_CLASS_NAME = Types.namespaced(ENTITYJS_TYPES, "ModifyBuilderForEntityClassName");
+    private static final String ENTITY_CLASS_BRAND = "~entityjs$className";
+    private static final Set<String> RESERVED_CONTEXT_PROPERTIES = Set.of("entity", "method", "args", "get", "superCall");
     private static volatile ProbeIndex probeIndex;
     private static volatile int probeIndexClassRegistrySize = -1;
 
@@ -177,6 +182,21 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
         }
     }
 
+    @Override
+    @Priority(-1)
+    public void modifyClasses(Documents.ClassAccessor classes) {
+        if (!(classes.getDocument(JavaWrapper.class) instanceof ClassDecl document)) {
+            return;
+        }
+        for (Code member : document.members) {
+            if (member instanceof MethodDecl method && method.name.equals("loadClass")
+                    && method.params.size() == 1 && method.returnType instanceof Type returnType) {
+                method.returnType = Types.wrapped("%s & { readonly \"" + ENTITY_CLASS_BRAND
+                        + "\": " + method.params.get(0).typeInfo.first() + " }", returnType);
+            }
+        }
+    }
+
     private static void patchCustomEntityBuilder(Documents.ClassDocument classDocument) {
         removeMethodsNamed(classDocument, "setRendererClass");
         List<Code> overloads = new ArrayList<>();
@@ -210,6 +230,8 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
     }
 
     private static void patchRegistryCreateCustom(Documents.ClassDocument classDocument) {
+        removeMethodsNamed(classDocument, "createCustom");
+        removeMethodsNamed(classDocument, "entityJs$createCustom");
         List<Code> overloads = new ArrayList<>();
         overloads.add(method(
                 "createCustom",
@@ -218,7 +240,7 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                         Types.parameterized(OVERRIDE_METHOD_KEY_FOR_ENTITY_CLASS_NAME, Types.variable("T")),
                         Types.parameterized(ENTITY_FOR_ENTITY_CLASS_NAME, Types.variable("T"))
                 ),
-                param("id", input(Types.clazz(KubeResourceLocation.class))),
+                param("id", input(Types.union(Types.STRING, Types.clazz(KubeResourceLocation.class)))),
                 param("entityClass", input(Types.variable("T"))),
                 param("modifyBuilder", builderCallback(Types.parameterized(MODIFY_BUILDER_FOR_ENTITY_CLASS_NAME, Types.variable("T"))))
         ));
@@ -229,7 +251,7 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                         Types.parameterized(OVERRIDE_METHOD_KEY_FOR_ENTITY_CLASS, Types.variable("T")),
                         Types.parameterized(ENTITY_FOR_ENTITY_CLASS, Types.variable("T"))
                 ),
-                param("id", input(Types.clazz(KubeResourceLocation.class))),
+                param("id", input(Types.union(Types.STRING, Types.clazz(KubeResourceLocation.class)))),
                 param("entityClass", input(new ImportedRawType(
                         Set.of(classPath(Class.class)),
                         symbols -> "T extends " + symbol(symbols, Class.class) + "<any> ? T : never"
@@ -243,7 +265,7 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                         Types.parameterized(OVERRIDE_METHOD_KEY_FOR_ENTITY_CLASS, Types.variable("T")),
                         Types.parameterized(ENTITY_FOR_ENTITY_CLASS, Types.variable("T"))
                 ),
-                param("id", input(Types.clazz(KubeResourceLocation.class))),
+                param("id", input(Types.union(Types.STRING, Types.clazz(KubeResourceLocation.class)))),
                 param("entityClass", input(new ImportedRawType(
                         Set.of(classPath(Class.class)),
                         symbols -> "T extends " + symbol(symbols, Class.class) + "<any> ? never : T"
@@ -363,7 +385,7 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                         classPath(Class.class)
                 ),
                 symbols -> "{ [P in keyof " + symbol(symbols, CustomEntityBuilder.class) + "]: P extends \"override\""
-                        + " ? (methodKey: K, callback: (context: DynamicOverrideContextFor<K, E>) => any) => CustomEntityBuilderWithOverrides<K, E>"
+                        + " ? <M extends K>(methodKey: M, callback: (context: DynamicOverrideContextFor<M, E>) => any) => CustomEntityBuilderWithOverrides<K, E>"
                         + " : P extends \"setRendererClass\""
                         + " ? " + fluentClassNameOverloads("entityRendererClassName", "entityRendererClass", EntityJSTypingNames.RENDERER_CLASS_NAME, symbol(symbols, Class.class) + "<any>")
                         + " : " + symbol(symbols, CustomEntityBuilder.class) + "[P] extends (...args: infer A) => infer R"
@@ -419,7 +441,9 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
         Class<?>[] types = method.parameterTypes();
         for (int i = 0; i < names.length; i++) {
             String type = typeScriptType(types[i]);
-            appendReadonlyProperty(builder, names[i], type);
+            if (!RESERVED_CONTEXT_PROPERTIES.contains(names[i])) {
+                appendReadonlyProperty(builder, names[i], type);
+            }
             appendReadonlyProperty(builder, "arg" + i, type);
             appendReadonlyProperty(argsBuilder, names[i], type);
             appendReadonlyProperty(argsBuilder, "arg" + i, type);
@@ -467,7 +491,8 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
         }
         return new ImportedRawType(imports, symbols -> {
             StringBuilder builder = new StringBuilder();
-            builder.append("[T] extends [never] ? OverrideMethodKey : T extends ")
+            builder.append("[T] extends [never] ? OverrideMethodKey : T extends { readonly \"" + ENTITY_CLASS_BRAND
+                            + "\": infer N } ? N extends EntityClassName ? OverrideMethodKeyForEntityClassName<N> : OverrideMethodKey : T extends ")
                     .append(symbol(symbols, Class.class))
                     .append("<infer E> ? E extends ")
                     .append(symbol(symbols, Entity.class))
@@ -527,6 +552,9 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
         return new ImportedRawType(imports, symbols -> {
             StringBuilder builder = new StringBuilder();
             builder.append("[T] extends [never] ? ")
+                    .append(symbol(symbols, Entity.class))
+                    .append(" : T extends { readonly \"" + ENTITY_CLASS_BRAND
+                            + "\": infer N } ? N extends EntityClassName ? EntityForEntityClassName<N> : ")
                     .append(symbol(symbols, Entity.class))
                     .append(" : T extends ")
                     .append(symbol(symbols, Class.class))
@@ -615,6 +643,9 @@ public class EntityJSProbeJSPlugin extends ProbeJSPlugin {
                 symbols -> {
                     StringBuilder builder = new StringBuilder();
                     builder.append("[T] extends [never] ? ")
+                            .append(symbol(symbols, ModifyEntityBuilder.class))
+                            .append(" : T extends { readonly \"" + ENTITY_CLASS_BRAND
+                                    + "\": infer N } ? N extends EntityClassName ? ModifyBuilderForEntityClassName<N> : ")
                             .append(symbol(symbols, ModifyEntityBuilder.class))
                             .append(" : T extends ")
                             .append(symbol(symbols, Class.class))

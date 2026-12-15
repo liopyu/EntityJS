@@ -1,5 +1,7 @@
 package net.liopyu.entityjs.mixin;
 
+import dev.latvian.mods.rhino.util.RemapForJS;
+
 import net.liopyu.entityjs.builders.modification.ModifyMobBuilder;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSUtils;
@@ -46,11 +48,13 @@ public class MobMixin implements MobAccessor {
     protected PathNavigation navigation;
 
     @Override
+    @RemapForJS("setNavigation")
     public void entityJs$setNavigation(PathNavigation nav) {
         this.navigation = nav;
     }
 
     @Override
+    @RemapForJS("setMoveControl")
     public void entityJs$setMoveControl(MoveControl control) {
         this.moveControl = control;
     }

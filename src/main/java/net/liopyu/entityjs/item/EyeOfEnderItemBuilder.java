@@ -178,8 +178,8 @@ public class EyeOfEnderItemBuilder extends ItemBuilder {
         return new EnderEyeItem(createItemProperties()) {
             @Override
             public InteractionResultHolder<ItemStack> use(Level pLevel, Player pPlayer, InteractionHand pHand) {
-                if (use != null) {
-                    if (use.use(pLevel, pPlayer, pHand)) {
+                if (kjs$getOrCreateBehavior().use != null) {
+                    if (kjs$getOrCreateBehavior().use.use(pLevel, pPlayer, pHand)) {
                         ItemUtils.startUsingInstantly(pLevel, pPlayer, pHand);
                     }
                 }

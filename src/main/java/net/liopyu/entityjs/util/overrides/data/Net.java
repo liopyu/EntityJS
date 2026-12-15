@@ -107,7 +107,7 @@ public final class Net {
     }
 
     public static void sendTypedValueTracking(Entity e, UUID id, String name, int ord, Tag value) {
-        PacketDistributor.sendToPlayersTrackingEntity(e, new SetTypedValueS2C(id, name, ord, value));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new SetTypedValueS2C(id, name, ord, value));
     }
 
     public static void sendAllTo(ServerPlayer p, UUID id, Map<String, Tag> values, Map<String, Integer> types) {
@@ -115,19 +115,19 @@ public final class Net {
     }
 
     public static void sendAllTracking(Entity e, UUID id, Map<String, Tag> values, Map<String, Integer> types) {
-        PacketDistributor.sendToPlayersTrackingEntity(e, new SyncAllS2C(id, values, types));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new SyncAllS2C(id, values, types));
     }
 
     public static void sendValueTracking(Entity e, UUID id, String name, Tag value) {
-        PacketDistributor.sendToPlayersTrackingEntity(e, new SetValueS2C(id, name, value));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new SetValueS2C(id, name, value));
     }
 
     public static void sendTypeTracking(Entity e, UUID id, String name, int ord) {
-        PacketDistributor.sendToPlayersTrackingEntity(e, new SetTypeS2C(id, name, ord));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new SetTypeS2C(id, name, ord));
     }
 
     public static void sendDeleteTracking(Entity e, UUID id, String name) {
-        PacketDistributor.sendToPlayersTrackingEntity(e, new DeleteValueS2C(id, name));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, new DeleteValueS2C(id, name));
     }
 
     public record SetTypedValueS2C(UUID entityId, String name, int ord, Tag value) implements CustomPacketPayload {

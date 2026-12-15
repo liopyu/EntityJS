@@ -1,17 +1,13 @@
 package net.liopyu.entityjs.item;
 
 import dev.latvian.mods.kubejs.registry.BuilderBase;
-import net.liopyu.entityjs.builders.nonliving.entityjs.ArrowEntityJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileAnimatableJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityJSBuilder;
-import net.liopyu.entityjs.builders.nonliving.vanilla.TridentJSBuilder;
-import net.liopyu.entityjs.entities.nonliving.entityjs.ArrowEntityJS;
 import net.liopyu.entityjs.entities.nonliving.entityjs.ProjectileAnimatableJS;
 import net.liopyu.entityjs.entities.nonliving.entityjs.ProjectileEntityJS;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Position;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -34,8 +30,12 @@ public class ProjectileItemJS extends Item implements ProjectileItem {
             entity.setPos(new Vec3(position.x(), position.y(), position.z()));
             return entity;
         } else if (builder instanceof ProjectileEntityBuilder<?> b) {
-            var bu = (ProjectileEntityJSBuilder) b;
-            var entity = new ProjectileEntityJS(bu, bu.get(), level);
+            Projectile entity;
+            if (b instanceof ProjectileEntityJSBuilder p) {
+                entity = new ProjectileEntityJS(p, p.get(), level);
+            }else {
+                entity = (Projectile) b.get().create(level);
+            }
             entity.setPos(new Vec3(position.x(), position.y(), position.z()));
             return entity;
         }

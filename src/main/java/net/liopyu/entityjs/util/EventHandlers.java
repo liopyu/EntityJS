@@ -71,9 +71,8 @@ public class EventHandlers {
                 }
             }
             for (ProjectileEntityBuilder<?> p : ProjectileEntityBuilder.thisList) {
-                var b = (ProjectileEntityJSBuilder) p;
-                if (!b.noItem && b.canShootFromDispenser) {
-                    var item = BuiltInRegistries.ITEM.get(b.item.id);
+                if (!p.noItem && p.canShootFromDispenser) {
+                    var item = BuiltInRegistries.ITEM.get(p.item.id);
                     DispenserBlock.registerProjectileBehavior(item);
                 }
             }
