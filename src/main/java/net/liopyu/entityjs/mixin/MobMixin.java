@@ -38,6 +38,16 @@ import static net.liopyu.entityjs.events.EntityModificationEventJS.getOrCreate;
 @Mixin(value = Mob.class, remap = true)
 public class MobMixin implements MobAccessor {
     @Unique
+    private boolean entityJs$goalEventPosted;
+
+    @Override
+    public boolean entityJs$markGoalEventPosted() {
+        if (this.entityJs$goalEventPosted) return false;
+        this.entityJs$goalEventPosted = true;
+        return true;
+    }
+
+    @Unique
     private Object entityJs$builder;
 
     /* @Override

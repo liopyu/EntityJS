@@ -8,7 +8,6 @@ import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.builders.living.entityjs.BaseLivingEntityJSBuilder;
 import net.liopyu.entityjs.util.overrides.LivingEntityOverrides;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.events.BuildBrainEventJS;
 import net.liopyu.entityjs.events.BuildBrainProviderEventJS;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -141,7 +140,7 @@ public class BaseLivingEntityJS extends LivingEntity implements IAnimatableJS {
         }
         final Brain<BaseLivingEntityJS> brain = provider.makeBrain(this, packedBrain);
         if (EventHandlers.buildBrain.hasListeners(getTypeId())) {
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
+            IAnimatableJS.postBrainEvent(this, brain, getTypeId());
         }
         return brain;
     }

@@ -13,7 +13,6 @@ import net.liopyu.entityjs.builders.modification.ModifyLivingEntityBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.WrappedAnimatableEntity;
-import net.liopyu.entityjs.events.BuildBrainEventJS;
 import net.liopyu.entityjs.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.*;
 import net.liopyu.entityjs.util.overrides.CallbackInvoker;
@@ -150,6 +149,16 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, Consumable.O
         return Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getResourceKey(entityJs$getLivingEntity().getType())).get();
     }
 
+    @Unique
+    private Brain<?> entityJs$postedBrain;
+
+    @Override
+    public boolean entityJs$markBrainEventPosted(Brain<?> brain) {
+        if (this.entityJs$postedBrain == brain) return false;
+        this.entityJs$postedBrain = brain;
+        return true;
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     @Inject(method = "makeBrain", at = @At("RETURN"), remap = true, cancellable = true)
     private void entityjs$makeBrain(Brain.Packed packedBrain, CallbackInfoReturnable<Brain<? extends LivingEntity>> cir) {
@@ -164,7 +173,7 @@ public abstract class LivingEntityMixin implements ILivingEntityJS, Consumable.O
         }
 
         if (EventHandlers.buildBrain.hasListeners(typeId)) {
-            EventHandlers.buildBrain.post(new BuildBrainEventJS((Brain) brain), typeId);
+            IAnimatableJS.postBrainEvent(entityJs$getLivingEntity(), brain, typeId);
         }
     }
 
