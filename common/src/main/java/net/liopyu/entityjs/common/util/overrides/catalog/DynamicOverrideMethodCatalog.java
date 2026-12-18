@@ -233,8 +233,6 @@ public final class DynamicOverrideMethodCatalog {
                 String key = key(method);
                 if (isConcreteInterfaceMethod(method)) {
                     seenSignatures.add(key);
-                    removeMethod(methods, ineligibleMethods, MethodSpec.from(method, key));
-                    abstractMethods.remove(key);
                     continue;
                 }
                 if (!seenSignatures.add(key) || !isImplementableAbstractMethod(baseClass, method)) {

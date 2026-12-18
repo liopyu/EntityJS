@@ -1,5 +1,6 @@
 package net.liopyu.entityjs.entities.living.vanilla;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.liopyu.entityjs.util.overrides.LivingEntityOverrides;
 import net.liopyu.entityjs.common.util.overrides.OverrideUtils;
 import com.mojang.serialization.Dynamic;
@@ -11,9 +12,6 @@ import net.liopyu.entityjs.builders.living.vanilla.BatJSBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.MobEntityJS;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
-import net.liopyu.entityjs.common.events.BuildBrainEventJS;
 import net.liopyu.entityjs.common.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.common.util.EntityJSHelperClass;
@@ -92,6 +90,10 @@ public class BatEntityJS extends Bat implements IAnimatableJS {
         this.lookControl = createLookControl();
         this.moveControl = createMoveControl();
         this.jumpControl = createJumpControl();
+
+        if (pLevel.isClientSide) return;
+
+        postGoalEvents();
     }
 
     @Override
@@ -184,7 +186,7 @@ public class BatEntityJS extends Bat implements IAnimatableJS {
     //Some logic overrides up here because there are different implementations in the other builders.
     @Override
     protected Brain.Provider<?> brainProvider() {
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final BuildBrainProviderEventJS<BatEntityJS> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             return event.provide();
@@ -195,22 +197,11 @@ public class BatEntityJS extends Bat implements IAnimatableJS {
 
     @Override
     protected Brain<BatEntityJS> makeBrain(Dynamic<?> p_21069_) {
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final Brain<BatEntityJS> brain = UtilsJS.cast(brainProvider().makeBrain(p_21069_));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
             return brain;
         } else {
             return UtilsJS.cast(super.makeBrain(p_21069_));
-        }
-    }
-
-    @Override
-    protected void registerGoals() {
-        if (EventHandlers.addGoalTargets.hasListeners()) {
-            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(this, targetSelector), getTypeId());
-        }
-        if (EventHandlers.addGoalSelectors.hasListeners()) {
-            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(this, goalSelector), getTypeId());
         }
     }
 

@@ -130,7 +130,7 @@ public final class Net {
     }
 
     public static void sendTypedValueTracking(Entity e, UUID id, String name, int ord, Tag value) {
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> e), new SetTypedValueS2C(id, name, ord, value));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> e), new SetTypedValueS2C(id, name, ord, value));
     }
 
     public static void sendAllTo(ServerPlayer p, UUID id, Map<String, Tag> values, Map<String, Integer> types) {
@@ -138,19 +138,19 @@ public final class Net {
     }
 
     public static void sendAllTracking(Entity e, UUID id, Map<String, Tag> values, Map<String, Integer> types) {
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> e), new SyncAllS2C(id, values, types));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> e), new SyncAllS2C(id, values, types));
     }
 
     public static void sendValueTracking(Entity e, UUID id, String name, Tag value) {
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> e), new SetValueS2C(id, name, value));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> e), new SetValueS2C(id, name, value));
     }
 
     public static void sendTypeTracking(Entity e, UUID id, String name, int ord) {
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> e), new SetTypeS2C(id, name, ord));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> e), new SetTypeS2C(id, name, ord));
     }
 
     public static void sendDeleteTracking(Entity e, UUID id, String name) {
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> e), new DeleteValueS2C(id, name));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> e), new DeleteValueS2C(id, name));
     }
 
     public record SyncAllS2C(UUID entityId, Map<String, Tag> values, Map<String, Integer> types) {

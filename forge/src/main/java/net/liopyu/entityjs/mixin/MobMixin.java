@@ -89,6 +89,16 @@ public class MobMixin implements MobAccessor {
         entityJs$builder = eventJS.getBuilder();
     }
 
+    @Unique
+    private boolean entityJs$goalEventPosted;
+
+    @Override
+    public boolean entityJs$markGoalEventPosted() {
+        if (this.entityJs$goalEventPosted) return false;
+        this.entityJs$goalEventPosted = true;
+        return true;
+    }
+
     @Inject(method = "canTakeItem", at = @At("RETURN"), remap = true, cancellable = true)
     public void canTakeItem(ItemStack pItemstack, CallbackInfoReturnable<Boolean> cir) {
         if (entityJs$builder != null && entityJs$builder instanceof ModifyMobBuilder builder) {

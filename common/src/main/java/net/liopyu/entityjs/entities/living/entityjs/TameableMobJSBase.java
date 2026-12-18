@@ -1,15 +1,10 @@
 package net.liopyu.entityjs.entities.living.entityjs;
 
-import com.mojang.serialization.Dynamic;
 import dev.latvian.mods.kubejs.typings.Info;
-import dev.latvian.mods.kubejs.util.UtilsJS;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.builders.living.entityjs.TameableMobJSBuilder;
 import net.liopyu.entityjs.common.platform.EntityJSPlatform;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
-import net.liopyu.entityjs.common.events.BuildBrainEventJS;
 import net.liopyu.entityjs.common.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.common.util.EntityJSHelperClass;
@@ -119,6 +114,10 @@ public abstract class TameableMobJSBase extends TamableAnimal implements IAnimat
         this.lookControl = createLookControl();
         this.moveControl = createMoveControl();
         this.jumpControl = createJumpControl();
+
+        if (pLevel.isClientSide) return;
+
+        postGoalEvents();
     }
 
     @Override
@@ -207,33 +206,12 @@ public abstract class TameableMobJSBase extends TamableAnimal implements IAnimat
 
     @Override
     public Brain.Provider<?> brainProvider() {
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final BuildBrainProviderEventJS<TameableMobJSBase> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             return event.provide();
         } else {
             return super.brainProvider();
-        }
-    }
-
-    @Override
-    protected Brain<TameableMobJSBase> makeBrain(Dynamic<?> p_21069_) {
-        if (EventHandlers.buildBrain.hasListeners()) {
-            final Brain<TameableMobJSBase> brain = UtilsJS.cast(brainProvider().makeBrain(p_21069_));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
-            return brain;
-        } else {
-            return UtilsJS.cast(super.makeBrain(p_21069_));
-        }
-    }
-
-    @Override
-    protected void registerGoals() {
-        if (EventHandlers.addGoalTargets.hasListeners()) {
-            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(this, targetSelector), getTypeId());
-        }
-        if (EventHandlers.addGoalSelectors.hasListeners()) {
-            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(this, goalSelector), getTypeId());
         }
     }
 

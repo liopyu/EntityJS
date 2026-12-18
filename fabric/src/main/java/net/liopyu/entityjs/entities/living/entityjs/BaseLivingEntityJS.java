@@ -6,7 +6,6 @@ import dev.latvian.mods.kubejs.util.UtilsJS;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.builders.living.entityjs.BaseLivingEntityJSBuilder;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.common.events.BuildBrainEventJS;
 import net.liopyu.entityjs.common.events.BuildBrainProviderEventJS;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.world.entity.ai.Brain;
@@ -126,7 +125,7 @@ public class BaseLivingEntityJS extends LivingEntity implements IAnimatableJS {
 
     @Override
     public Brain.Provider<?> brainProvider() {
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final BuildBrainProviderEventJS<BaseLivingEntityJS> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             return event.provide();
@@ -137,9 +136,9 @@ public class BaseLivingEntityJS extends LivingEntity implements IAnimatableJS {
 
     @Override
     protected Brain<BaseLivingEntityJS> makeBrain(Dynamic<?> p_21069_) {
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final Brain<BaseLivingEntityJS> brain = UtilsJS.cast(brainProvider().makeBrain(p_21069_));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
+            IAnimatableJS.postBrainEvent(this, brain, getTypeId());
             return brain;
         } else {
             return UtilsJS.cast(super.makeBrain(p_21069_));

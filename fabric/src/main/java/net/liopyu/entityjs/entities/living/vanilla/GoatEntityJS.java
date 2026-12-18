@@ -17,9 +17,6 @@ import net.liopyu.entityjs.entities.living.entityjs.AnimalEntityJS;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.MobEntityJS;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
-import net.liopyu.entityjs.common.events.BuildBrainEventJS;
 import net.liopyu.entityjs.common.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.common.util.EntityJSHelperClass;
@@ -103,6 +100,14 @@ public class GoatEntityJS extends Goat implements IAnimatableJS {
         this.moveControl = createMoveControl();
         this.lookControl = createLookControl();
         this.jumpControl = createJumpControl();
+
+        if (pLevel.isClientSide) return;
+
+        if (builder.defaultGoals) {
+            super.registerGoals();
+        }
+
+        postGoalEvents();
     }
 
 
@@ -157,7 +162,7 @@ public class GoatEntityJS extends Goat implements IAnimatableJS {
 
     @Override
     public Brain.Provider<Goat> brainProvider() {
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final BuildBrainProviderEventJS<Goat> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             return event.provide();
@@ -168,9 +173,9 @@ public class GoatEntityJS extends Goat implements IAnimatableJS {
 
     @Override
     protected Brain<GoatEntityJS> makeBrain(Dynamic<?> p_21069_) {
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final Brain<GoatEntityJS> brain = UtilsJS.cast(brainProvider().makeBrain(p_21069_));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
+            IAnimatableJS.postBrainEvent(this, brain, getTypeId());
             return brain;
         } else {
             return UtilsJS.cast(super.makeBrain(p_21069_));
@@ -179,12 +184,6 @@ public class GoatEntityJS extends Goat implements IAnimatableJS {
 
     @Override
     protected void registerGoals() {
-        if (EventHandlers.addGoalTargets.hasListeners()) {
-            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(this, targetSelector), getTypeId());
-        }
-        if (EventHandlers.addGoalSelectors.hasListeners()) {
-            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(this, goalSelector), getTypeId());
-        }
     }
 
 
@@ -656,9 +655,6 @@ public class GoatEntityJS extends Goat implements IAnimatableJS {
     }
 
     public void onAddedToWorld() {
-        if (builder.defaultGoals) {
-            super.registerGoals();
-        }
         if (builder.onAddedToWorld != null && !this.level().isClientSide()) {
             EntityJSHelperClass.consumerCallback(builder.onAddedToWorld, this, "[EntityJS]: Error in " + entityName() + "builder for field: onAddedToWorld.");
 
@@ -1604,4 +1600,3 @@ public class GoatEntityJS extends Goat implements IAnimatableJS {
     }
 
 }
-

@@ -3,6 +3,12 @@ package net.liopyu.entityjs.entities.living.entityjs;
 import dev.latvian.mods.kubejs.util.UtilsJS;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
 import net.liopyu.entityjs.common.platform.EntityJSPlatform;
+import net.liopyu.entityjs.common.util.implementation.MobAccessor;
+import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
+import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
+import net.liopyu.entityjs.common.events.BuildBrainEventJS;
+import net.liopyu.entityjs.util.EventHandlers;
+import net.liopyu.entityjs.util.implementation.ILivingEntityJS;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -13,6 +19,9 @@ import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache
 import software.bernie.geckolib.core.animation.AnimatableManager;
 
 import java.util.Objects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.Brain;
 
 /**
  * This provides a default implementation of {@link GeoAnimatable#registerControllers(AnimatableManager.ControllerRegistrar)}}
@@ -98,5 +107,35 @@ public interface IAnimatableJS extends GeoAnimatable, GeoEntity {
     default EntityType<?> getType() {
         Entity entity = (Entity) this;
         return entity.getType();
+    }
+
+    static void postBrainEvent(LivingEntity entity, Brain<?> brain, String typeId) {
+        if (((ILivingEntityJS) entity).entityJs$markBrainEventPosted(brain)) {
+            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), typeId);
+        }
+    }
+
+    default void postGoalEvents() {
+        if (this instanceof Mob mob) {
+            postGoalEvents(mob, getTypeId());
+        }
+    }
+
+    static void postGoalEvents(Mob mob, String typeId) {
+        if (mob.level().isClientSide) return;
+
+        var key = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
+        boolean hasTargets = EventHandlers.addGoalTargets.hasListeners(key);
+        boolean hasSelectors = EventHandlers.addGoalSelectors.hasListeners(key);
+        if (!hasTargets && !hasSelectors) return;
+
+        if (!((MobAccessor) mob).entityJs$markGoalEventPosted()) return;
+
+        if (hasTargets) {
+            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(mob, mob.targetSelector), typeId);
+        }
+        if (hasSelectors) {
+            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(mob, mob.goalSelector), typeId);
+        }
     }
 }

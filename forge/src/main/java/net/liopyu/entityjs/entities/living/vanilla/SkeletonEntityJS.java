@@ -1,5 +1,6 @@
 package net.liopyu.entityjs.entities.living.vanilla;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.liopyu.entityjs.util.overrides.LivingEntityOverrides;
 import net.liopyu.entityjs.common.util.overrides.OverrideUtils;
 import com.mojang.serialization.Dynamic;
@@ -10,9 +11,6 @@ import net.liopyu.entityjs.builders.living.vanilla.SkeletonJSBuilder;
 import net.liopyu.entityjs.builders.living.vanilla.ZombieJSBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
-import net.liopyu.entityjs.common.events.BuildBrainEventJS;
 import net.liopyu.entityjs.common.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.common.util.EntityJSHelperClass;
@@ -92,7 +90,15 @@ public class SkeletonEntityJS extends Skeleton implements IAnimatableJS {
         this.lookControl = createLookControl();
         this.moveControl = createMoveControl();
         this.jumpControl = createJumpControl();
-        this.reassessWeaponGoal();
+
+        if (pLevel.isClientSide) return;
+
+        if (builder.defaultGoals) {
+            super.registerGoals();
+            this.reassessWeaponGoal();
+        } else {
+            this.removeAllGoals(p -> true);
+        }
     }
 
     @Override
@@ -131,8 +137,7 @@ public class SkeletonEntityJS extends Skeleton implements IAnimatableJS {
     }
 
     public void reassessWeaponGoal() {
-        if (builder == null) return;
-        if (builder.defaultGoals) {
+        if (builder != null && builder.defaultGoals) {
             if (this.level() != null && !this.level().isClientSide) {
                 this.goalSelector.removeGoal(this.meleeGoal);
                 this.goalSelector.removeGoal(this.bowGoal);
@@ -260,7 +265,7 @@ public class SkeletonEntityJS extends Skeleton implements IAnimatableJS {
     //Some logic overrides up here because there are different implementations in the other builders.
     @Override
     protected Brain.Provider<?> brainProvider() {
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final BuildBrainProviderEventJS<ZombieEntityJS> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             return event.provide();
@@ -271,9 +276,8 @@ public class SkeletonEntityJS extends Skeleton implements IAnimatableJS {
 
     @Override
     protected Brain<ZombieEntityJS> makeBrain(Dynamic<?> p_21069_) {
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final Brain<ZombieEntityJS> brain = UtilsJS.cast(brainProvider().makeBrain(p_21069_));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
             return brain;
         } else {
             return UtilsJS.cast(super.makeBrain(p_21069_));
@@ -639,17 +643,7 @@ public class SkeletonEntityJS extends Skeleton implements IAnimatableJS {
     @Override
     public void onAddedToWorld() {
         super.onAddedToWorld();
-        if (builder.defaultGoals) {
-            super.registerGoals();
-        } else {
-            this.removeAllGoals(p -> true);
-        }
-        if (EventHandlers.addGoalTargets.hasListeners()) {
-            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(this, targetSelector), getTypeId());
-        }
-        if (EventHandlers.addGoalSelectors.hasListeners()) {
-            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(this, goalSelector), getTypeId());
-        }
+        postGoalEvents();
         if (builder.onAddedToWorld != null) {
             EntityJSHelperClass.consumerCallback(builder.onAddedToWorld, this, "[EntityJS]: Error in " + entityName() + "builder for field: onAddedToWorld.");
 

@@ -9,6 +9,6 @@ public interface MobAccessor {
     void entityJs$setNavigation(PathNavigation nav);
 
     void entityJs$setMoveControl(MoveControl control);
+
+    boolean entityJs$markGoalEventPosted();
 }
-
-

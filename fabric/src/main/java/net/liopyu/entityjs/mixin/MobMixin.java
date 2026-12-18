@@ -4,13 +4,9 @@ import dev.latvian.mods.kubejs.util.ConsoleJS;
 import net.liopyu.entityjs.builders.modification.ModifyEntityBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyLivingEntityBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyMobBuilder;
-import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
 import net.liopyu.entityjs.events.EntityModificationEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.common.util.EntityJSHelperClass;
-import net.liopyu.entityjs.util.EventHandlers;
 import net.liopyu.entityjs.util.EntityJSUtils;
 import net.liopyu.entityjs.common.util.overrides.CallbackUtils;
 import net.liopyu.entityjs.common.util.implementation.MobAccessor;
@@ -135,19 +131,16 @@ public class MobMixin implements MobAccessor /*implements IModifyEntityJS*/ {
         }
         var eventJS = getOrCreate(entityType, entityJs$getLivingEntity());
         entityJs$builder = eventJS.getBuilder();
-        if (!(entityJs$getLivingEntity() instanceof IAnimatableJS)) {
-            if (EventHandlers.addGoalTargets.hasListeners()) {
-                EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(entityJs$getLivingEntity(), entityJs$getLivingEntity().targetSelector), entityJs$getTypeId());
-            }
-            if (EventHandlers.addGoalSelectors.hasListeners()) {
-                EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(entityJs$getLivingEntity(), entityJs$getLivingEntity().goalSelector), entityJs$getTypeId());
-            }
-        }
     }
 
     @Unique
-    private String entityJs$getTypeId() {
-        return Objects.requireNonNull(EntityType.getKey(entityJs$getLivingEntity().getType())).toString();
+    private boolean entityJs$goalEventPosted;
+
+    @Override
+    public boolean entityJs$markGoalEventPosted() {
+        if (this.entityJs$goalEventPosted) return false;
+        this.entityJs$goalEventPosted = true;
+        return true;
     }
 
     @Inject(method = "getControllingPassenger", at = @At("RETURN"), remap = true, cancellable = true)

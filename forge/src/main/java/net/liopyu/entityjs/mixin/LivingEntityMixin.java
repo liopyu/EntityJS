@@ -6,9 +6,9 @@ import dev.latvian.mods.kubejs.util.UtilsJS;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyEntityBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyLivingEntityBuilder;
+import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJSCustom;
 import net.liopyu.entityjs.entities.living.entityjs.WrappedAnimatableEntity;
-import net.liopyu.entityjs.common.events.BuildBrainEventJS;
 import net.liopyu.entityjs.common.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.*;
 import net.liopyu.entityjs.common.util.*;
@@ -133,9 +133,19 @@ public abstract class LivingEntityMixin implements ILivingEntityJS {
         return Objects.requireNonNull(ForgeRegistries.ENTITY_TYPES.getKey(entityJs$getLivingEntity().getType())).toString();
     }
 
+    @Unique
+    private Brain<?> entityJs$postedBrain;
+
+    @Override
+    public boolean entityJs$markBrainEventPosted(Brain<?> brain) {
+        if (this.entityJs$postedBrain == brain) return false;
+        this.entityJs$postedBrain = brain;
+        return true;
+    }
+
     @Inject(method = "brainProvider", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
     public void brainProvider(CallbackInfoReturnable<Brain.Provider<?>> cir) {
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(entityJs$getLivingEntity().getType()))) {
             final BuildBrainProviderEventJS<?> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, entityJs$getTypeId());
             cir.setReturnValue(event.provide());
@@ -144,10 +154,17 @@ public abstract class LivingEntityMixin implements ILivingEntityJS {
 
     @Inject(method = "makeBrain", at = @At(value = "HEAD", ordinal = 0), remap = true, cancellable = true)
     public void makeBrain(Dynamic<?> pDynamic, CallbackInfoReturnable<Brain<?>> cir) {
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(entityJs$getLivingEntity().getType()))) {
             final Brain<?> brain = UtilsJS.cast(((LivingEntityAccessor) entityJs$getLivingEntity()).entityJs$brainProvider().makeBrain(pDynamic));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), entityJs$getTypeId());
             cir.setReturnValue(brain);
+        }
+    }
+
+    @Inject(method = {"<init>", "readAdditionalSaveData"}, at = @At("RETURN"))
+    private void entityJs$postBrainEvent(CallbackInfo ci) {
+        var entity = entityJs$getLivingEntity();
+        if (EventHandlers.buildBrain.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()))) {
+            IAnimatableJS.postBrainEvent(entity, entity.getBrain(), entityJs$getTypeId());
         }
     }
 

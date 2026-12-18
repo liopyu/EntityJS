@@ -1,5 +1,6 @@
 package net.liopyu.entityjs.entities.living.vanilla;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.liopyu.entityjs.util.overrides.LivingEntityOverrides;
 import net.liopyu.entityjs.common.util.overrides.OverrideUtils;
 import com.mojang.serialization.Dynamic;
@@ -11,9 +12,6 @@ import net.liopyu.entityjs.builders.living.vanilla.HorseJSBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.TameableMobJS;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
-import net.liopyu.entityjs.common.events.BuildBrainEventJS;
 import net.liopyu.entityjs.common.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.common.util.EntityJSHelperClass;
@@ -111,6 +109,17 @@ public class HorseEntityJS extends Horse implements IAnimatableJS {
         this.lookControl = createLookControl();
         this.moveControl = createMoveControl();
         this.jumpControl = createJumpControl();
+
+        if (pLevel.isClientSide) return;
+
+        if (builder.defaultGoals) {
+            super.registerGoals();
+        }
+        if (builder.defaultBehaviourGoals) {
+            super.addBehaviourGoals();
+        }
+
+        postGoalEvents();
     }
 
     @Override
@@ -207,7 +216,7 @@ public class HorseEntityJS extends Horse implements IAnimatableJS {
 
     @Override
     protected Brain.Provider<?> brainProvider() {
-        if (EventHandlers.buildBrainProvider.hasListeners()) {
+        if (EventHandlers.buildBrainProvider.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final BuildBrainProviderEventJS<HorseEntityJS> event = new BuildBrainProviderEventJS<>();
             EventHandlers.buildBrainProvider.post(event, getTypeId());
             return event.provide();
@@ -218,9 +227,8 @@ public class HorseEntityJS extends Horse implements IAnimatableJS {
 
     @Override
     protected Brain<HorseEntityJS> makeBrain(Dynamic<?> p_21069_) {
-        if (EventHandlers.buildBrain.hasListeners()) {
+        if (EventHandlers.buildBrain.hasListeners(BuiltInRegistries.ENTITY_TYPE.getKey(getType()))) {
             final Brain<HorseEntityJS> brain = UtilsJS.cast(brainProvider().makeBrain(p_21069_));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
             return brain;
         } else {
             return UtilsJS.cast(super.makeBrain(p_21069_));
@@ -229,12 +237,10 @@ public class HorseEntityJS extends Horse implements IAnimatableJS {
 
     @Override
     protected void registerGoals() {
-        if (EventHandlers.addGoalTargets.hasListeners()) {
-            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(this, targetSelector), getTypeId());
-        }
-        if (EventHandlers.addGoalSelectors.hasListeners()) {
-            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(this, goalSelector), getTypeId());
-        }
+    }
+
+    @Override
+    protected void addBehaviourGoals() {
     }
 
     //Tameable Mob Overrides
@@ -717,12 +723,6 @@ public class HorseEntityJS extends Horse implements IAnimatableJS {
     @Override
     public void onAddedToWorld() {
         super.onAddedToWorld();
-        if (builder.defaultGoals) {
-            super.registerGoals();
-        }
-        if (builder.defaultBehaviourGoals) {
-            super.addBehaviourGoals();
-        }
         if (builder.onAddedToWorld != null) {
             EntityJSHelperClass.consumerCallback(builder.onAddedToWorld, this, "[EntityJS]: Error in " + entityName() + "builder for field: onAddedToWorld.");
 

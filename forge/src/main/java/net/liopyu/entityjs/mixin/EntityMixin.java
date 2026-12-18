@@ -4,13 +4,10 @@ import net.liopyu.entityjs.builders.modification.ModifyEntityBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyLivingEntityBuilder;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.common.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.EntityJSUtils;
 import net.liopyu.entityjs.common.util.EntitySerializerType;
-import net.liopyu.entityjs.util.EventHandlers;
 import net.liopyu.entityjs.common.util.implementation.IEntityJS;
 import net.liopyu.entityjs.common.util.overrides.CallbackUtils;
 import net.liopyu.entityjs.common.util.overrides.ICallbackWrapperCache;
@@ -371,12 +368,7 @@ public abstract class EntityMixin implements IEntityJS, ICallbackWrapperCache {
         }
         if (!(entityJs$getLivingEntity() instanceof IAnimatableJS)) {
             if (entityJs$getLivingEntity() instanceof Mob m) {
-                if (EventHandlers.addGoalTargets.hasListeners()) {
-                    EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(m, m.targetSelector), entityJs$getTypeId());
-                }
-                if (EventHandlers.addGoalSelectors.hasListeners()) {
-                    EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(m, m.goalSelector), entityJs$getTypeId());
-                }
+                IAnimatableJS.postGoalEvents(m, entityJs$getTypeId());
             }
         }
         Entity self = (Entity) (Object) this;
