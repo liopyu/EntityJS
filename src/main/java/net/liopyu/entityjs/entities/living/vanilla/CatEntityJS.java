@@ -11,9 +11,6 @@ import net.liopyu.entityjs.entities.living.entityjs.IAnimatableJS;
 import net.liopyu.entityjs.entities.living.entityjs.TameableMobJS;
 import net.liopyu.entityjs.util.overrides.LivingEntityOverrides;
 import net.liopyu.entityjs.entities.nonliving.entityjs.PartEntityJS;
-import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
-import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
-import net.liopyu.entityjs.events.BuildBrainEventJS;
 import net.liopyu.entityjs.events.BuildBrainProviderEventJS;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
@@ -120,6 +117,14 @@ public class CatEntityJS extends Cat implements IAnimatableJS {
         this.lookControl = createLookControl();
         this.moveControl = createMoveControl();
         this.jumpControl = createJumpControl();
+
+        if (pLevel.isClientSide) return;
+
+        if (builder.defaultGoals) {
+            super.registerGoals();
+        }
+
+        postGoalEvents();
     }
 
     private MoveControl createMoveControl() {
@@ -221,7 +226,7 @@ public class CatEntityJS extends Cat implements IAnimatableJS {
     protected Brain<CatEntityJS> makeBrain(Dynamic<?> p_21069_) {
         if (EventHandlers.buildBrain.hasListeners(getTypeId())) {
             final Brain<CatEntityJS> brain = Cast.to(brainProvider().makeBrain(p_21069_));
-            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), getTypeId());
+            IAnimatableJS.postBrainEvent(this, brain, getTypeId());
             return brain;
         } else {
             return Cast.to(super.makeBrain(p_21069_));
@@ -230,15 +235,9 @@ public class CatEntityJS extends Cat implements IAnimatableJS {
 
     @Override
     protected void registerGoals() {
-        if (EventHandlers.addGoalTargets.hasListeners(getTypeId())) {
-            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(this, targetSelector), getTypeId());
-        }
-        if (EventHandlers.addGoalSelectors.hasListeners(getTypeId())) {
-            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(this, goalSelector), getTypeId());
-        }
     }
 
-    //Tameable Mob Overrides
+    //Tameable mob overrides
     public boolean tamableFood(ItemStack pStack) {
         if (builder.tamableFood == null && builder.tamableFoodPredicate == null) return this.isFood(pStack);
         boolean isTamableFood = builder.tamableFood != null && OverrideUtils.with(() -> false, () -> builder.tamableFood.test(pStack));
@@ -813,9 +812,6 @@ public class CatEntityJS extends Cat implements IAnimatableJS {
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
-        if (builder.defaultGoals) {
-            super.registerGoals();
-        }
         if (builder.onAddedToWorld != null) {
             EntityJSHelperClass.consumerCallback(builder.onAddedToWorld, this, "[EntityJS]: Error in " + entityName() + "builder for field: onAddedToWorld.");
 
@@ -1598,6 +1594,7 @@ public class CatEntityJS extends Cat implements IAnimatableJS {
     protected float getWaterSlowDown() {
         return Objects.requireNonNullElseGet(builder.setWaterSlowDown, super::getWaterSlowDown);
     }
+
     @Override
     protected void playCombinationStepSounds(BlockState primaryStepSound, BlockState secondaryStepSound, BlockPos primaryPos, BlockPos secondaryPos) {
         if (builder.playCombinationStepSounds != null) {

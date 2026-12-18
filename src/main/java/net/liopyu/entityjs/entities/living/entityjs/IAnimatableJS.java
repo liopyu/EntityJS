@@ -2,11 +2,20 @@ package net.liopyu.entityjs.entities.living.entityjs;
 
 import dev.latvian.mods.kubejs.util.Cast;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
+import net.liopyu.entityjs.events.AddGoalSelectorsEventJS;
+import net.liopyu.entityjs.events.AddGoalTargetsEventJS;
+import net.liopyu.entityjs.events.BuildBrainEventJS;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
+import net.liopyu.entityjs.util.EventHandlers;
+import net.liopyu.entityjs.util.implementation.ILivingEntityJS;
+import net.liopyu.entityjs.util.implementation.MobAccessor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.control.JumpControl;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -65,6 +74,35 @@ public interface IAnimatableJS extends GeoAnimatable, GeoEntity {
     }
 
     EntityType<?> getType();
+
+    static void postBrainEvent(LivingEntity entity, Brain<?> brain, ResourceKey<EntityType<?>> typeId) {
+        if (((ILivingEntityJS) entity).entityJs$markBrainEventPosted(brain)) {
+            EventHandlers.buildBrain.post(new BuildBrainEventJS<>(brain), typeId);
+        }
+    }
+
+    default void postGoalEvents() {
+        if (this instanceof Mob mob) {
+            postGoalEvents(mob, getTypeId());
+        }
+    }
+
+    static void postGoalEvents(Mob mob, ResourceKey<EntityType<?>> typeId) {
+        if (mob.level().isClientSide) return;
+
+        boolean hasTargets = EventHandlers.addGoalTargets.hasListeners(typeId);
+        boolean hasSelectors = EventHandlers.addGoalSelectors.hasListeners(typeId);
+        if (!hasTargets && !hasSelectors) return;
+
+        if (!((MobAccessor) mob).entityJs$markGoalEventPosted()) return;
+
+        if (hasTargets) {
+            EventHandlers.addGoalTargets.post(new AddGoalTargetsEventJS<>(mob, mob.targetSelector), typeId);
+        }
+        if (hasSelectors) {
+            EventHandlers.addGoalSelectors.post(new AddGoalSelectorsEventJS<>(mob, mob.goalSelector), typeId);
+        }
+    }
   
 
 }

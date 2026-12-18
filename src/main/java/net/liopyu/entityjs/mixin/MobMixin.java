@@ -1,5 +1,6 @@
 package net.liopyu.entityjs.mixin;
 
+import dev.latvian.mods.rhino.util.HideFromJS;
 import dev.latvian.mods.rhino.util.RemapForJS;
 
 import net.liopyu.entityjs.builders.modification.ModifyMobBuilder;
@@ -34,6 +35,7 @@ import static net.liopyu.entityjs.events.EntityModificationEventJS.getOrCreate;
 
 @Mixin(value = Mob.class, remap = true)
 public class MobMixin implements MobAccessor {
+
     @Unique
     private Object entityJs$builder;
 
@@ -57,6 +59,17 @@ public class MobMixin implements MobAccessor {
     @RemapForJS("setMoveControl")
     public void entityJs$setMoveControl(MoveControl control) {
         this.moveControl = control;
+    }
+
+    @Unique
+    private boolean entityJs$goalEventPosted;
+
+    @HideFromJS
+    @Override
+    public boolean entityJs$markGoalEventPosted() {
+        if (this.entityJs$goalEventPosted) return false;
+        this.entityJs$goalEventPosted = true;
+        return true;
     }
 
     @Unique
