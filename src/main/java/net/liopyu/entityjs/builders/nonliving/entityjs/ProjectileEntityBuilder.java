@@ -2,6 +2,7 @@ package net.liopyu.entityjs.builders.nonliving.entityjs;
 
 import net.liopyu.entityjs.util.BooleanCallback;
 
+import dev.latvian.mods.kubejs.registry.AdditionalObjectRegistry;
 import dev.latvian.mods.kubejs.typings.Info;
 import net.liopyu.entityjs.builders.nonliving.BaseEntityBuilder;
 import net.liopyu.entityjs.builders.nonliving.BaseNonAnimatableEntityBuilder;
@@ -9,9 +10,11 @@ import net.liopyu.entityjs.builders.nonliving.EntityTypeBuilder;
 import net.liopyu.entityjs.builders.nonliving.NonAnimatableEntityTypeBuilder;
 import net.liopyu.entityjs.entities.nonliving.entityjs.IAnimatableJSNL;
 import net.liopyu.entityjs.entities.nonliving.entityjs.IProjectileEntityJS;
+import net.liopyu.entityjs.item.ProjectileItemBuilder;
 import net.liopyu.entityjs.util.ContextUtils;
 import net.liopyu.entityjs.util.EntityJSHelperClass;
 import net.liopyu.entityjs.util.overrides.CallbackInvoker;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -37,17 +40,42 @@ public abstract class ProjectileEntityBuilder<T extends Entity & IProjectileEnti
     public transient Float vZ;
     public transient Consumer<ContextUtils.CollidingProjectileEntityContext> onEntityCollision;
     public boolean canShootFromDispenser = true;
+    public transient ProjectileItemBuilder item;
+    public transient boolean noItem;
 
     public ProjectileEntityBuilder(Identifier i) {
         super(i);
         textureLocation = t -> t.getProjectileBuilder().newID("textures/entity/projectiles/", ".png");
         thisList.add(this);
+        this.item = (ProjectileItemBuilder) new ProjectileItemBuilder(id, this)
+                .canThrow(true)
+                .texture(i.getNamespace() + ":item/" + i.getPath());
     }
 
     @Info(value = "Sets whether or not the projectile can be shot from dispenser blocks, if noItem is set to true this will not register DispenserBehavior.")
     public ProjectileEntityBuilder<T> setCanShootFromDispenser(boolean canShootFromDispenser) {
         this.canShootFromDispenser = canShootFromDispenser;
         return this;
+    }
+
+    @Info(value = "Indicates that no projectile item should be created for this entity type")
+    public ProjectileEntityBuilder<T> noItem() {
+        this.noItem = true;
+        return this;
+    }
+
+    @Info(value = "Creates the arrow item for this entity type")
+    public ProjectileEntityBuilder<T> item(Consumer<ProjectileItemBuilder> item) {
+        this.item = new ProjectileItemBuilder(id, this);
+        item.accept(this.item);
+        return this;
+    }
+
+    @Override
+    public void createAdditionalObjects(AdditionalObjectRegistry registry) {
+        if (!noItem) {
+            registry.add(Registries.ITEM, item);
+        }
     }
 
     @Override

@@ -14,7 +14,6 @@ import net.liopyu.entityjs.builders.nonliving.BaseNonAnimatableEntityBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ArrowEntityJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileAnimatableJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityBuilder;
-import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.vanilla.TridentJSBuilder;
 import net.liopyu.entityjs.events.*;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -71,9 +70,8 @@ public class EventHandlers {
                 }
             }
             for (ProjectileEntityBuilder<?> p : ProjectileEntityBuilder.thisList) {
-                var b = (ProjectileEntityJSBuilder) p;
-                if (!b.noItem && b.canShootFromDispenser) {
-                    var item = BuiltInRegistries.ITEM.getValue(b.item.id);
+                if (!p.noItem && p.canShootFromDispenser) {
+                    var item = BuiltInRegistries.ITEM.getValue(p.item.id);
                     DispenserBlock.registerProjectileBehavior(item);
                 }
             }

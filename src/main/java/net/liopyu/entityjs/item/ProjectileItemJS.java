@@ -1,23 +1,19 @@
 package net.liopyu.entityjs.item;
 
 import dev.latvian.mods.kubejs.registry.BuilderBase;
-import net.liopyu.entityjs.builders.nonliving.entityjs.ArrowEntityJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileAnimatableJSBuilder;
 import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityBuilder;
-import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityJSBuilder;
-import net.liopyu.entityjs.builders.nonliving.vanilla.TridentJSBuilder;
-import net.liopyu.entityjs.entities.nonliving.entityjs.ArrowEntityJS;
-import net.liopyu.entityjs.entities.nonliving.entityjs.ProjectileAnimatableJS;
-import net.liopyu.entityjs.entities.nonliving.entityjs.ProjectileEntityJS;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Position;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileItem;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 public class ProjectileItemJS extends Item implements ProjectileItem {
     private final BuilderBase<?> builder;
@@ -29,18 +25,23 @@ public class ProjectileItemJS extends Item implements ProjectileItem {
 
     @Override
     public Projectile asProjectile(Level level, Position position, ItemStack itemStack, Direction direction) {
-        if (builder instanceof ProjectileAnimatableJSBuilder b) {
-            var entity = new ProjectileAnimatableJS(b, b.get(), level);
-            entity.setItem(itemStack);
-            entity.setPos(new Vec3(position.x(), position.y(), position.z()));
-            return entity;
-        } else if (builder instanceof ProjectileEntityBuilder<?> b) {
-            var bu = (ProjectileEntityJSBuilder) b;
-            var entity = new ProjectileEntityJS(bu, bu.get(), level);
-            entity.setItem(itemStack);
-            entity.setPos(new Vec3(position.x(), position.y(), position.z()));
-            return entity;
+        Projectile projectile = createProjectile(level, itemStack, EntitySpawnReason.DISPENSER);
+        if (projectile != null) {
+            projectile.setPos(position.x(), position.y(), position.z());
         }
-        return null;
+        return projectile;
+    }
+
+    @Nullable
+    protected Projectile createProjectile(Level level, ItemStack itemStack, EntitySpawnReason reason) {
+        if (!(builder instanceof ProjectileEntityBuilder<?> || builder instanceof ProjectileAnimatableJSBuilder)
+                || !(builder.get() instanceof EntityType<?> type)
+                || !(type.create(level, reason) instanceof Projectile projectile)) {
+            return null;
+        }
+        if (projectile instanceof ThrowableItemProjectile throwable) {
+            throwable.setItem(itemStack);
+        }
+        return projectile;
     }
 }
