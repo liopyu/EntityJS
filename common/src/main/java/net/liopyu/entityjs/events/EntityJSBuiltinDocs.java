@@ -7,11 +7,14 @@ import com.probejs.docs.DocCompiler;
 import com.probejs.features.plugin.DocGenerationEventJS;
 import com.probejs.jdoc.document.DocumentClass;
 import com.probejs.jdoc.document.DocumentMethod;
+import com.probejs.jdoc.java.ClassInfo;
 import com.probejs.jdoc.property.PropertyParam;
 import com.probejs.jdoc.property.PropertyType;
+import com.probejs.specials.RegistryCompiler;
 import dev.latvian.mods.kubejs.bindings.JavaWrapper;
 import dev.latvian.mods.kubejs.registry.RegistryEventJS;
 import net.liopyu.entityjs.builders.living.BaseLivingEntityBuilder;
+import net.liopyu.entityjs.builders.living.entityjs.MobBuilder;
 import net.liopyu.entityjs.builders.misc.CustomEntityBuilder;
 import net.liopyu.entityjs.builders.misc.CustomEntityJSBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyEntityBuilder;
@@ -21,6 +24,7 @@ import net.liopyu.entityjs.builders.modification.ModifyPathfinderMobBuilder;
 import net.liopyu.entityjs.builders.modification.ModifyProjectileBuilder;
 import net.liopyu.entityjs.builders.nonliving.BaseEntityBuilder;
 import net.liopyu.entityjs.builders.nonliving.BaseNonAnimatableEntityBuilder;
+import net.liopyu.entityjs.builders.nonliving.entityjs.ProjectileEntityBuilder;
 import net.liopyu.entityjs.common.typings.EntityJSTypingNames;
 import net.liopyu.entityjs.common.platform.EntityJSPlatform;
 import net.liopyu.entityjs.typings.RuntimeClassNameCatalog;
@@ -37,6 +41,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.projectile.Projectile;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Modifier;
 import java.util.Collection;
@@ -48,6 +53,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.stream.Collectors;
 
 public final class EntityJSBuiltinDocs {
     private static final String OVERRIDE_METHOD_KEY = "Special.EntityJSOverrideMethodKey";
@@ -82,6 +88,7 @@ public final class EntityJSBuiltinDocs {
             return;
         }
         captureEntityJSClasses();
+        registerFluentBuilderDocs(event);
         ProbeIndex index = buildProbeIndex();
         event.specialType("EntityJSOverrideMethodKey", List.of("keyof " + DYNAMIC_OVERRIDE_ARGS_BY_METHOD_KEY));
         event.specialType("EntityJSInferredEntityForClass<T>", List.of(inferredEntityForClass(index)));
@@ -130,6 +137,47 @@ public final class EntityJSBuiltinDocs {
                 BaseEntityBuilder.class,
                 BaseNonAnimatableEntityBuilder.class
         ));
+    }
+
+    private static void registerFluentBuilderDocs(DocGenerationEventJS event) {
+        Set<Class<?>> registered = new LinkedHashSet<>();
+        for (Class<?> builderClass : RegistryCompiler.getKJSRegistryClasses()) {
+            for (Class<?> type = builderClass; type != null && isFluentBuilder(type) && registered.add(type); type = type.getSuperclass()) {
+                Class<?> documentedType = type;
+                event.transformDocument(type, documentClass -> patchFluentBuilder(documentClass, documentedType));
+            }
+        }
+    }
+
+    private static boolean isFluentBuilder(Class<?> type) {
+        return BaseNonAnimatableEntityBuilder.class.isAssignableFrom(type)
+                || BaseLivingEntityBuilder.class.isAssignableFrom(type);
+    }
+
+    private static void patchFluentBuilder(DocumentClass documentClass, Class<?> type) {
+        Set<DocumentMethod> fluentMethods = ClassInfo.getOrCache(type).getMethodInfo().stream()
+                .filter(info -> returnsBuilder(info.getMethod()))
+                .map(DocumentMethod::fromJava)
+                .collect(Collectors.toSet());
+        List<DocumentMethod> inheritedMethods = documentClass.methods.stream()
+                .filter(fluentMethods::contains)
+                .filter(method -> PropertyType.getClazzName(method.returns).isPresent())
+                .toList();
+        documentClass.methods.removeAll(inheritedMethods);
+        for (DocumentMethod method : inheritedMethods) {
+            method.returns = new PropertyType.Clazz(documentClass.getName());
+            documentClass.methods.add(method);
+        }
+    }
+
+    private static boolean returnsBuilder(Method method) {
+        Class<?> owner = method.getDeclaringClass();
+        if (method.getReturnType() != owner || Modifier.isStatic(method.getModifiers())) {
+            return false;
+        }
+        return owner == BaseNonAnimatableEntityBuilder.class || owner == ProjectileEntityBuilder.class
+                || (owner == BaseLivingEntityBuilder.class && method.getName().equals("isFlapping"))
+                || (owner == MobBuilder.class && method.getName().equals("createNavigation"));
     }
 
     private static void patchCustomEntityBuilder(DocumentClass documentClass) {
