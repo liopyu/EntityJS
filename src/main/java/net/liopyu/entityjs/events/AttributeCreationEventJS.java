@@ -14,6 +14,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 
 import java.util.ArrayList;
@@ -41,7 +42,7 @@ public class AttributeCreationEventJS implements KubeEvent {
     public void create(EntityType<? extends LivingEntity> entityType, Consumer<AttributeCreationHelper> attributes) {
         Map<EntityType<? extends LivingEntity>, AttributeSupplier> internalMap = ((EACAccess) event).entityJs$getMap();
 
-        AttributeSupplier existing = internalMap.get(entityType);
+        AttributeSupplier existing = DefaultAttributes.getSupplier(entityType);
         AttributeSupplier.Builder builder = (existing == null)
                 ? new AttributeSupplier.Builder()
                 : new AttributeSupplier.Builder(existing);
